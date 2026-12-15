@@ -45,6 +45,22 @@ static class Privacy
         }
     }
 
+    /// <summary>In case a game version turns crash reports on before the loader is in place: switch them off again.</summary>
+    public static void StopReports()
+    {
+        try
+        {
+            Type? reports = AccessTools.TypeByName("RocketFoundry.Engine.CrashReporting");
+            if (reports == null || AccessTools.Property(reports, "Active")?.GetValue(null) is not true) return;
+            AccessTools.Method(reports, "Stop")?.Invoke(null, null);
+            Log.Warn("Privacy: crash reports had already started, so they were switched off again");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Privacy: could not check the crash reports: " + e.Message);
+        }
+    }
+
     /// <summary>Drops what was collected instead of sending it.</summary>
     static bool NoFlush(object __instance)
     {

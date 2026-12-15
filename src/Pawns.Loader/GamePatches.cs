@@ -206,6 +206,7 @@ static class GamePatches
     static void MainMenuReadyPostfix(MainMenu __instance)
     {
         EnsureGameReady(__instance);
+        Privacy.StopReports();
         // A few seconds on the menu, so a mod that crashes the first frames still counts as a failed start.
         __instance.GetTree().CreateTimer(4.0).Timeout += StartGuard.Finished;
         try
