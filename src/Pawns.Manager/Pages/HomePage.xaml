@@ -3,6 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel MaxWidth="620" HorizontalAlignment="Left" Margin="0,0,16,16">
+            <TextBlock x:Name="NewerLine" Style="{StaticResource Reading}" Visibility="Collapsed">
+                <Run x:Name="NewerSays" /> <Hyperlink Click="OnNewer">Go to the download page</Hyperlink>.
+            </TextBlock>
+
             <TextBlock Style="{StaticResource Reading}"
                        Text="This is where you add mods to Rocket Foundry, switch them on and off, and take them out again." />
 

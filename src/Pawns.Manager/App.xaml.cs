@@ -21,6 +21,7 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
         _ = Shell.SearchForGame();
+        _ = Shell.CheckForNewerLoader();
 
         // Opening a .spacemod with the manager (or dropping it on the exe) installs it.
         foreach (string arg in e.Args)

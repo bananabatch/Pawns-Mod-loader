@@ -12,12 +12,20 @@ namespace Pawns.Manager.Services;
 
 /// <summary>
 /// The marketplace reads a plain JSON list of free mods from an https address:
-/// { "mods": [ { "id", "name", "author", "version", "description", "kind": "code" | "game",
+/// { "loader": { "version", "page": "https://…" },
+///   "mods": [ { "id", "name", "author", "version", "description", "kind": "code" | "game",
 ///               "download": "https://…/mod.spacemod", "sha256": "…", "icon": "https://…/icon.png" } ] }
+/// "download" and "icon" may also be paths beside the list. "loader" is the newest Pawns Mod Loader.
 /// Every download is checked against its sha256 before it is installed, and code mods still need the user's OK.
 /// </summary>
 public static class Marketplace
 {
+    /// <summary>The marketplace everyone gets unless they load another list.</summary>
+    public const string Official = "https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/mods.json";
+
+    /// <summary>The list in use: the player's own address, or the official one.</summary>
+    public static string Url => string.IsNullOrWhiteSpace(Shell.Settings.MarketplaceUrl) ? Official : Shell.Settings.MarketplaceUrl;
+
     const long MaxDownload = 256L * 1024 * 1024;
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -28,19 +36,38 @@ public static class Marketplace
 
     public static async Task<List<Listing>> Fetch(string url)
     {
-        RequireHttps(url);
-        string text = await http.GetStringAsync(url);
-        var root = JsonNode.Parse(text) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
+        var root = await Read(url);
+        var home = new Uri(url);
         var list = new List<Listing>();
         foreach (var node in (root["mods"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
         {
             string? id = S(node, "id"), download = S(node, "download"), sha = S(node, "sha256");
             if (id == null || download == null || sha == null) continue;
+            download = Beside(home, download);
             list.Add(new Listing(id, S(node, "name") ?? id, S(node, "author") ?? "", S(node, "version") ?? "",
-                S(node, "description") ?? "", S(node, "kind") == "code", download, sha.ToLowerInvariant(), S(node, "icon")));
+                S(node, "description") ?? "", S(node, "kind") == "code", download, sha.ToLowerInvariant(),
+                S(node, "icon") is { } icon ? Beside(home, icon) : null));
         }
         return list;
     }
+
+    /// <summary>A newer Pawns Mod Loader than this one and where to get it, or null. Only the official list is asked.</summary>
+    public static async Task<(string Version, string Page)?> NewerLoader()
+    {
+        var loader = (await Read(Official))["loader"] as JsonObject;
+        if (loader == null || S(loader, "version") is not { } version || S(loader, "page") is not { } page) return null;
+        RequireHttps(page);
+        return System.Version.TryParse(version, out var newest) && System.Version.TryParse(Shell.Version, out var mine) && newest > mine
+            ? (version, page) : null;
+    }
+
+    static async Task<JsonObject> Read(string url)
+    {
+        RequireHttps(url);
+        return JsonNode.Parse(await http.GetStringAsync(url)) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
+    }
+
+    static string Beside(Uri list, string address) => Uri.TryCreate(list, address, out var uri) ? uri.AbsoluteUri : address;
 
     /// <summary>Downloads a mod into a temporary file and checks its hash. The caller installs and deletes it.</summary>
     public static async Task<string> Download(Listing listing)
@@ -76,9 +103,20 @@ public static class Marketplace
         return temp;
     }
 
+    /// <summary>The file has to be the mod the list says it is, or it could replace another one.</summary>
+    public static void RequireSameMod(Listing listing, string file)
+    {
+        var mod = Pawns.Install.ModInstaller.ReadArchive(file).TryGetValue("mod.json", out var bytes) ? JsonNode.Parse(bytes) as JsonObject : null;
+        if (mod == null || S(mod, "id") != listing.Id || S(mod, "version") != listing.Version)
+            throw new InvalidDataException("the download is not the mod the marketplace lists, so it was not installed");
+    }
+
+    /// <summary>https everywhere, except for a list on this computer, so one can be tried out before it goes online.</summary>
+    public static bool IsAllowed(Uri uri) => uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback);
+
     static void RequireHttps(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsAllowed(uri))
             throw new InvalidDataException("marketplace addresses must start with https://");
     }
 

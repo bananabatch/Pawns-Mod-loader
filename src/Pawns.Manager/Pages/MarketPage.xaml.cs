@@ -23,25 +23,27 @@ public partial class MarketPage : UserControl
         UrlBox.Text = Shell.Settings.MarketplaceUrl;
         Loaded += async (_, _) =>
         {
-            if (loadedOnce || string.IsNullOrWhiteSpace(Shell.Settings.MarketplaceUrl)) return;
+            if (loadedOnce) { if (listings.Count > 0) Show(); return; }
             loadedOnce = true;
-            await Load(Shell.Settings.MarketplaceUrl);
+            await Load(Marketplace.Url);
         };
     }
 
     async System.Threading.Tasks.Task Load(string url)
     {
         ClosedTitle.Text = "Loading the marketplace…";
-        ClosedText.Text = url;
+        ClosedText.Text = "";
+        OtherList.Visibility = Visibility.Collapsed;
         try
         {
             listings = await Marketplace.Fetch(url);
-            Shell.Settings.MarketplaceUrl = url;
+            Shell.Settings.MarketplaceUrl = url == Marketplace.Official ? "" : url;
             Shell.Settings.Save();
             Closed.Visibility = Visibility.Collapsed;
             Tools.Visibility = Visibility.Visible;
             SourceText.Visibility = Visibility.Visible;
-            SourceText.Text = $"{listings.Count} free mods from {new Uri(url).Host}. Code mods still ask for your OK before they run.";
+            SourceText.Text = (listings.Count == 1 ? "One free mod" : $"{listings.Count} free mods")
+                + (url == Marketplace.Official ? ". " : $" from another list, {url}. ") + "Code mods still ask for your OK before they run.";
             Show();
         }
         catch (Exception e)
@@ -51,8 +53,15 @@ public partial class MarketPage : UserControl
             Closed.Visibility = Visibility.Visible;
             Tools.Visibility = Visibility.Collapsed;
             SourceText.Visibility = Visibility.Collapsed;
-            ClosedTitle.Text = "Couldn't load the marketplace.";
-            ClosedText.Text = e.Message;
+            OtherList.Visibility = Visibility.Visible;
+            (ClosedTitle.Text, ClosedText.Text) = e switch
+            {
+                System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound } when url == Marketplace.Official =>
+                    ("The marketplace isn't open yet.", "When it opens, its mods show up here, every one of them free. Until then you can load a mod list from an address you trust:"),
+                System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException =>
+                    ("Couldn't reach the marketplace.", "Check your internet connection and press Load list to try again. You can also load another mod list you trust:"),
+                _ => ("Couldn't load the marketplace.", e.Message),
+            };
         }
     }
 
@@ -74,8 +83,7 @@ public partial class MarketPage : UserControl
     async void OnLoadUrl(object sender, RoutedEventArgs e)
     {
         string url = UrlBox.Text.Trim();
-        if (url.Length == 0) return;
-        await Load(url);
+        await Load(url.Length == 0 ? Marketplace.Official : url);
     }
 
     void OnUrlChanged(object sender, TextChangedEventArgs e) =>
@@ -83,7 +91,7 @@ public partial class MarketPage : UserControl
 
     async void OnReload(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(Shell.Settings.MarketplaceUrl)) await Load(Shell.Settings.MarketplaceUrl);
+        await Load(Marketplace.Url);
     }
 
     void OnFilter(object sender, RoutedEventArgs e)
@@ -100,13 +108,15 @@ public partial class MarketPage : UserControl
     async void OnInstall(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: ListingView view } button) return;
+        if (!Shell.RequireGameClosed("install a mod")) return;
         button.IsEnabled = false;
         button.Content = "Downloading…";
         string? temp = null;
         try
         {
             temp = await Marketplace.Download(view.Listing);
-            Shell.InstallModFile(temp);
+            Marketplace.RequireSameMod(view.Listing, temp);
+            Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
         }
         catch (Exception ex)
         {
@@ -126,9 +136,9 @@ public partial class MarketPage : UserControl
             Listing = listing;
             Initials = ModItem.MakeInitials(listing.Name);
             PlaceholderBrush = ModItem.Placeholder(listing.Id);
-            if (listing.IconUrl != null && Uri.TryCreate(listing.IconUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            if (listing.IconUrl != null && Uri.TryCreate(listing.IconUrl, UriKind.Absolute, out var uri) && Marketplace.IsAllowed(uri))
             {
-                try { Icon = new BitmapImage(uri) { CacheOption = BitmapCacheOption.OnLoad }; } catch { }
+                try { Icon = new BitmapImage(uri); } catch { }   // loads by itself; the initials stay when it can't
             }
             bool installed = installedVersion != null;
             bool newer = installed && installedVersion != listing.Version;

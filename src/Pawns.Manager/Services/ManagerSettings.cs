@@ -25,7 +25,7 @@ public sealed class ManagerSettings
     /// <summary>The sidebar shows only its icons.</summary>
     public bool SidebarCollapsed { get; set; }
 
-    /// <summary>Where the marketplace list comes from. Empty until a marketplace is published.</summary>
+    /// <summary>Another mod list to use instead of the official marketplace. Normally empty.</summary>
     public string MarketplaceUrl { get; set; } = "";
 
     public static ManagerSettings Load()

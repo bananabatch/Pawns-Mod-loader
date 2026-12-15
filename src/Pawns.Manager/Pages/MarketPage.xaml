@@ -81,11 +81,11 @@
                     <TextBlock x:Name="ClosedTitle" Text="The marketplace isn't open yet." Style="{StaticResource Reading}" />
                     <TextBlock x:Name="ClosedText" Style="{StaticResource Reading}"
                                Text="When it opens, code mods and game mods will show up here, every one of them free. Until then you can load a mod list from an address you trust:" />
-                    <DockPanel Margin="0,2,0,0">
+                    <DockPanel x:Name="OtherList" Margin="0,2,0,0" Visibility="Collapsed">
                         <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Load list" Click="OnLoadUrl" Margin="8,0,0,0" />
                         <Grid>
                             <TextBox x:Name="UrlBox" AutomationProperties.Name="Marketplace address" Style="{StaticResource Field}" TextChanged="OnUrlChanged" ToolTip="An https address of a marketplace mod list (JSON)" />
-                            <TextBlock x:Name="UrlHint" Text="https://example.com/pawns-mods.json" Foreground="{DynamicResource FaintBrush}"
+                            <TextBlock x:Name="UrlHint" Text="Leave empty for the normal marketplace" Foreground="{DynamicResource FaintBrush}"
                                        IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
                         </Grid>
                     </DockPanel>

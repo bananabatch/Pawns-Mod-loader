@@ -33,6 +33,12 @@ public partial class HomePage : UserControl
             _ => ("Rocket Foundry wasn't found on this computer. ", "Choose its folder in Settings.", () => Shell.Window?.ShowSettings()),
         };
 
+        if (Shell.NewerLoader is { } newer)
+        {
+            NewerSays.Text = $"Pawns Mod Loader {newer.Version} is out, you have {Shell.Version}.";
+            NewerLine.Visibility = Visibility.Visible;
+        }
+
         List<ModItem> items;
         try { items = ModItem.Build(Shell.Game, new List<string>()); }
         catch { items = new List<ModItem>(); }   // the Mods page says what went wrong
@@ -46,6 +52,12 @@ public partial class HomePage : UserControl
         if (waiting > 0) ModsSay.Text += waiting == 1 ? " One of them needs your OK before its code runs." : $" {waiting} of them need your OK before their code runs.";
         ModsLinkText.Text = items.Count == 0 ? "Look in the marketplace." : waiting > 0 ? "Have a look." : "See your mods.";
         PlayLine.Visibility = Shell.Game is { IsRunning: false } ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void OnNewer(object sender, RoutedEventArgs e)
+    {
+        if (Shell.NewerLoader is { } newer)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(newer.Page) { UseShellExecute = true });
     }
 
     void OnLoaderLink(object sender, RoutedEventArgs e) => loaderAction?.Invoke();

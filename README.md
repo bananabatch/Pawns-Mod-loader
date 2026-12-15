@@ -15,7 +15,8 @@ The manager window:
 
 - **Home**: what state the loader and your mods are in, with links to what you might want next.
 - **Mods**: every installed mod, code mods and game mods, with their state (running, needs your OK, off, failed).
-- **Mod Marketplace**: free code mods and game mods (opens once a marketplace list is published).
+- **Mod Marketplace**: free mods you can install with one click. The list is in the
+  [pawns-marketplace](https://github.com/bananabatch/pawns-marketplace) repository.
 - **Modding guide**: how to write mods, readable in the window, with the guide and a ready-to-build starter project to
   save.
 - **Settings**: colour schemes, un-inject (the game goes back to normal, the loader stays so you can switch it
@@ -35,6 +36,9 @@ The manager says which mod was loading and can switch it off.
 While the loader is on, the game's usage statistics and crash reports are not sent, so trouble caused by mods doesn't
 reach the game's developers. If a modded game crashes, tell the mod's maker. Your choices in the game's settings aren't
 changed, and count again when you switch the loader off.
+
+When it opens, the manager reads the marketplace list from GitHub to see whether a newer Pawns Mod Loader is out. It sends
+nothing about you, your game or your mods.
 
 ## For modders
 

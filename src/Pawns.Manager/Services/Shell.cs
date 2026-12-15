@@ -40,6 +40,16 @@ public static class Shell
         if (dir != null) SetGame(dir);
     }
 
+    /// <summary>A newer version of this program and the page to get it from, once the marketplace has said so.</summary>
+    public static (string Version, string Page)? NewerLoader { get; private set; }
+
+    public static async Task CheckForNewerLoader()
+    {
+        try { NewerLoader = await Marketplace.NewerLoader(); }
+        catch { }   // offline, or the marketplace is down: nothing to tell
+        if (NewerLoader != null) NotifyChanged();
+    }
+
     /// <summary>True while the computer is being searched for the game.</summary>
     public static bool Searching { get; private set; }
 
@@ -210,7 +220,7 @@ public static class Shell
 
     // ---- Mods ----------------------------------------------------------------------------------------
 
-    public static void InstallModFile(string path)
+    public static void InstallModFile(string path, bool fromMarketplace = false)
     {
         if (!RequireGameClosed("install a mod")) return;
         try
@@ -220,7 +230,7 @@ public static class Shell
             NotifyChanged();
             if (package.HasCode && Game != null
                 && !LoaderSettings.Load(Game.Injector.LoaderDir).IsApproved(package.Id, package.CodeHash()))
-                Approve(package);
+                Approve(package, fromMarketplace);
         }
         catch (Exception e)
         {
@@ -240,11 +250,11 @@ public static class Shell
         foreach (string file in dialog.FileNames) InstallModFile(file);
     }
 
-    public static void Approve(PawnsPackage package)
+    public static void Approve(PawnsPackage package, bool fromMarketplace = false)
     {
         if (!RequireGame()) return;
         string hash = package.CodeHash();
-        if (!Dialog.Confirm($"Allow code from {package.Name}?", ApprovalText(package, hash), "Allow code")) return;
+        if (!Dialog.Confirm($"Allow code from {package.Name}?", ApprovalText(package, hash, fromMarketplace), "Allow code")) return;
 
         var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
         settings.Approve(package.Id, hash);
@@ -255,12 +265,15 @@ public static class Shell
         NotifyChanged();
     }
 
-    /// <summary>What the player reads before allowing a mod's code: who made it, that nobody checked it, what it can do.</summary>
-    public static string ApprovalText(PawnsPackage package, string hash)
+    /// <summary>What the player reads before allowing a mod's code: who made it, whether anyone checked it, what it can do.</summary>
+    public static string ApprovalText(PawnsPackage package, string hash, bool fromMarketplace = false)
     {
         var text = new System.Text.StringBuilder();
         text.Append($"{package.Name} {package.Version}").Append(string.IsNullOrWhiteSpace(package.Author) ? "" : $" by {package.Author}").Append(" contains code. ");
-        text.Append("It didn't come from the marketplace, so nobody has checked it. Code mods have the same access to your computer as any program you run, so only allow it if you trust the person who made it.\n\n");
+        text.Append(fromMarketplace
+            ? "It comes from the marketplace, where a person looks at every version before it is added. That helps, but it is not a promise that it is safe. "
+            : "Unless you got it from the marketplace, nobody has checked it. ");
+        text.Append("Code mods have the same access to your computer as any program you run, so only allow it if you trust the person who made it.\n\n");
 
         List<CodeScan.Finding> findings;
         try { findings = CodeScan.Folder(package.CodeDirectory); }
@@ -438,7 +451,7 @@ public static class Shell
         return false;
     }
 
-    static bool RequireGameClosed(string what)
+    public static bool RequireGameClosed(string what)
     {
         if (Game == null || !Game.IsRunning) return true;
         if (!Dialog.Confirm("Close the game first",
