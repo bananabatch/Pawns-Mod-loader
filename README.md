@@ -3,11 +3,13 @@
 A code-mod loader for Rocket Foundry that works alongside the game's built-in mod system. Code mods and the game's
 own mods live side by side, and one package can carry both.
 
-**Work in progress: there is no release to download yet.**
+**[Download the newest version](https://github.com/bananabatch/Pawns-Mod-loader/releases/latest)** (Windows). Get the
+`PawnsModLoader-…-windows.zip` file, not the source code.
 
 ## For players
 
-1. Unzip all of Pawns Mod Loader anywhere. Nothing else has to be installed.
+1. Unzip all of Pawns Mod Loader anywhere. Nothing else has to be installed. Windows may warn that it
+   doesn't know the program, because it isn't signed: choose **More info**, then **Run anyway**.
 2. Run `PawnsModLoader.exe`. It looks for the game by itself; if it can't find it, choose the folder in **Settings**. Then choose **Install it into the game** on the Home page. The game's original file is backed up first.
 3. Drop `.spacemod` files on the window, or use **Add mod file**. Mods with code ask for your OK before they run.
 
