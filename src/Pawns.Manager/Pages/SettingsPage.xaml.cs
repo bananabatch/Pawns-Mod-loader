@@ -99,7 +99,7 @@ public partial class SettingsPage : UserControl
             LoaderState.Off => ("Off.", "WarnBrush",
                 "The loader is installed but not injected, so the game runs unmodified. Switch it back on any time."),
             LoaderState.RemovedByUpdate => ("Needs a re-inject.", "WarnBrush",
-                "A Rocket Foundry update replaced the file the loader hooks into. Inject again to switch it back on."),
+                "Updating Rocket Foundry takes the loader out. Inject again to switch it back on. The mods you allowed stay allowed."),
             LoaderState.NotInstalled => ("Not installed.", "WarnBrush",
                 "Install the loader into the game to run code mods. The game's original file is backed up first."),
             _ => ("No game.", "BadBrush", "Choose the game's folder below first."),

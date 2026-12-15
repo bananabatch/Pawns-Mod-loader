@@ -77,7 +77,7 @@ public partial class ModsPage : UserControl
                 return;
             case LoaderState.RemovedByUpdate:
                 Show(Tone.Warn, "A game update switched the loader off",
-                    "Rocket Foundry replaced the file the loader hooks into. Switch it back on to run code mods again.", "Switch back on", () => Shell.SwitchLoaderOn());
+                    "Updating Rocket Foundry takes the loader out. Switch it back on to run your code mods again; the ones you allowed stay allowed.", "Switch back on", () => Shell.SwitchLoaderOn());
                 return;
             case LoaderState.Outdated:
                 Show(Tone.Warn, "A newer loader is ready",

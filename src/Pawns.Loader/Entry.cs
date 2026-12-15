@@ -13,7 +13,7 @@ public static class Entry
     public const string Version = "0.1.0";
 
     /// <summary>The game version this loader was last tested with. Others are fine too; a difference is only noted in the log.</summary>
-    const string TestedGameVersion = "0.8.16";
+    const string TestedGameVersion = "0.8.17";
 
     static int booted;
     internal static string LoaderDir { get; private set; } = "";

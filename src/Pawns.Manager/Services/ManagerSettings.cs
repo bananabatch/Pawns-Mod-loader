@@ -8,7 +8,7 @@ namespace Pawns.Manager.Services;
 
 /// <summary>
 /// The manager's own settings, kept in %APPDATA%\PawnsModLoader\manager.json so they survive the loader being
-/// removed from the game. (The loader's settings, such as approvals, live in the game folder.)
+/// removed from the game. (The loader's settings, such as approvals, live in the game folder, with a copy here as allowed.json.)
 /// </summary>
 public sealed class ManagerSettings
 {

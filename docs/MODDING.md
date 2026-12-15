@@ -219,7 +219,7 @@ Every field is optional, but the file has to be there. `{}` is enough.
 | `assemblies` | The DLLs to load, like `["MyMod.dll"]`. Without it, every DLL in `.pawns` is loaded |
 | `icon` | The icon's file name. Without it, `icon.png` is used |
 | `minLoaderVersion` | The oldest loader version your mod works with |
-| `gameVersion` | The Rocket Foundry version you tested with, like `0.8.16`. With another version, players get a note that the mod may not work. It still runs |
+| `gameVersion` | The Rocket Foundry version you tested with, like `0.8.17`. With another version, players get a note that the mod may not work. It still runs |
 
 ### Version numbers
 

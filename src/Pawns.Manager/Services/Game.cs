@@ -42,7 +42,7 @@ public sealed class Game
         }
     }
 
-    /// <summary>The installed game's version, such as 0.8.16, or null if it can't be read.</summary>
+    /// <summary>The installed game's version, such as 0.8.17, or null if it can't be read.</summary>
     public string? Version => GameVersion.Read(GameDir);
 
     /// <summary>Game processes started from this game folder.</summary>

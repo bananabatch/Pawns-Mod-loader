@@ -7,7 +7,7 @@ using System.Text;
 namespace Pawns.Shared;
 
 /// <summary>
-/// Reads the game's version (such as 0.8.16) out of its .pck without starting the game. The exe doesn't say: it is always
+/// Reads the game's version (such as 0.8.17) out of its .pck without starting the game. The exe doesn't say: it is always
 /// stamped 1.0.0.0. The version sits in project.binary, the project settings Godot packs with every game.
 /// </summary>
 public static class GameVersion

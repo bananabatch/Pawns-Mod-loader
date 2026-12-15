@@ -23,7 +23,11 @@ public static class Shell
     public static MainWindow? Window { get; set; }
 
     public static event Action? Changed;
-    public static void NotifyChanged() => Changed?.Invoke();
+    public static void NotifyChanged()
+    {
+        KeepChoices();
+        Changed?.Invoke();
+    }
 
     /// <summary>The loader files shipped beside the manager.</summary>
     public static string BundledLoaderDir => Path.Combine(AppContext.BaseDirectory, "loader");
@@ -60,6 +64,9 @@ public static class Shell
     public static void SetGame(string dir)
     {
         Game = new Game(dir);
+        // For another copy of the game, "a game update switched the loader off" would be wrong.
+        if (Settings.GameDir.Length > 0 && !string.Equals(Settings.GameDir, Game.GameDir, StringComparison.OrdinalIgnoreCase))
+            Settings.WantLoaderOn = false;
         Settings.GameDir = Game.GameDir;
         Settings.Save();
         NotifyChanged();
@@ -73,9 +80,40 @@ public static class Shell
         {
             if (Game == null) return LoaderState.NoGame;
             var inj = Game.Injector;
-            if (!inj.HasLoaderFiles) return LoaderState.NotInstalled;
+            // The game's own updater swaps the whole data folder, and the loader's files go with it.
+            if (!inj.HasLoaderFiles) return Settings.WantLoaderOn ? LoaderState.RemovedByUpdate : LoaderState.NotInstalled;
             if (!inj.IsHooked) return Settings.WantLoaderOn ? LoaderState.RemovedByUpdate : LoaderState.Off;
             return IsOutdated() ? LoaderState.Outdated : LoaderState.On;
+        }
+    }
+
+    /// <summary>
+    /// The allowed and switched-off mods are in the game's data folder, which a game update deletes. This keeps a copy
+    /// beside the manager's settings and puts it back after an update, so nobody has to allow every mod again. Allowing
+    /// is tied to the exact code, so a changed mod is still asked about.
+    /// </summary>
+    static void KeepChoices()
+    {
+        if (Game == null) return;
+        try
+        {
+            string live = LoaderFiles.Settings(Game.Injector.LoaderDir);
+            string kept = Path.Combine(ManagerSettings.Folder, "allowed.json");
+            if (File.Exists(live))
+            {
+                if (File.Exists(kept) && File.ReadAllBytes(kept).AsSpan().SequenceEqual(File.ReadAllBytes(live))) return;
+                Directory.CreateDirectory(ManagerSettings.Folder);
+                File.Copy(live, kept, overwrite: true);
+            }
+            else if (Settings.WantLoaderOn && File.Exists(kept) && !Game.IsRunning)
+            {
+                Directory.CreateDirectory(Game.Injector.LoaderDir);
+                File.Copy(kept, live);
+            }
+        }
+        catch
+        {
+            // Only a convenience: without it the player allows the mods again.
         }
     }
 

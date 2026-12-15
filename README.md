@@ -23,7 +23,7 @@ The manager window:
 - **Mod creator**, **Kill game** and **Launch game** buttons, bottom right. The bottom of the sidebar shows whether the
   loader is on and the game is running.
 
-If a game update switches the loader off, the manager notices and offers to switch it back on.
+If a game update switches the loader off, the manager notices and offers to switch it back on. The mods you allowed stay allowed.
 
 Code mods can do anything the game can do on your computer. Only allow code from people you trust. Before you allow a mod,
 the manager looks through its code without running it and lists what stands out, such as starting programs or using the
