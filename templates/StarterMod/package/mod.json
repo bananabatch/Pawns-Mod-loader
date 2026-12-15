@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 4,
+  "id": "yourname.mymod",
+  "name": "My Mod",
+  "version": "0.1.0",
+  "author": "Your name",
+  "description": "What my mod does, in a sentence or two.",
+  "loadOrder": 100
+}

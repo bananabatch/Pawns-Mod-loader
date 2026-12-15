@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "id": "yourname_mymod_tank",
+  "name": "My Tank",
+  "description": "An example part. It borrows the stock tank's picture.",
+  "width": 1.6,
+  "height": 1.6,
+  "dryMass": 144,
+  "impactTolerance": 6,
+  "texture": "res://assets/parts/images/FuelTank.png",
+  "textureCellSize": { "cols": 8, "rows": 1 },
+  "tank": {
+    "capacity": 1607.8,
+    "fuelType": "kerolox"
+  },
+  "sizes": [
+    { "width": 1.6, "height": 1.6 },
+    { "width": 2.4, "height": 2.4 },
+    { "width": 3.6, "height": 3.6 }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Test Pilot (dev)",
+  "description": "Runs UI test scripts inside the game.",
+  "assemblies": ["TestPilot.dll"],
+  "minLoaderVersion": "0.1.0"
+}

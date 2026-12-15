@@ -1,0 +1,6 @@
+{
+  "name": "Hello Pawns",
+  "description": "Example code mod: says hello on the main menu.",
+  "assemblies": ["HelloPawns.dll"],
+  "minLoaderVersion": "0.1.0"
+}

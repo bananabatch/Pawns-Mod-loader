@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 4,
+  "id": "pawn.testpilot",
+  "name": "Test Pilot (dev)",
+  "version": "0.1.0",
+  "author": "Pawn",
+  "description": "Developer tool: clicks, types and takes screenshots inside the game from a script file, so mods can be tested in the background. Not for release.",
+  "loadOrder": 900
+}

@@ -1,0 +1,31 @@
+<UserControl x:Class="Pawns.Manager.Pages.HomePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel MaxWidth="620" HorizontalAlignment="Left" Margin="0,0,16,16">
+            <TextBlock Style="{StaticResource Reading}"
+                       Text="This is where you add mods to Rocket Foundry, switch them on and off, and take them out again." />
+
+            <TextBlock Style="{StaticResource Reading}">
+                <Run x:Name="LoaderSays" /><Hyperlink x:Name="LoaderLink" Click="OnLoaderLink"><Run x:Name="LoaderLinkText" /></Hyperlink>
+            </TextBlock>
+
+            <TextBlock Style="{StaticResource Reading}">
+                <Run x:Name="ModsSay" /> <Hyperlink Click="OnMods"><Run x:Name="ModsLinkText" /></Hyperlink>
+            </TextBlock>
+
+            <TextBlock Style="{StaticResource Reading}">
+                Got a new mod? Drop its .spacemod file anywhere on this window, or <Hyperlink Click="OnAdd">choose the file</Hyperlink>.
+            </TextBlock>
+
+            <TextBlock Style="{StaticResource Reading}">
+                If you want to make your own, the <Hyperlink Click="OnGuide">modding guide</Hyperlink> goes from the first build to sharing it,
+                and comes with a starter project. For parts and planets without code, use the game's <Hyperlink Click="OnCreator">mod creator</Hyperlink>.
+            </TextBlock>
+
+            <TextBlock x:Name="PlayLine" Style="{StaticResource Reading}">
+                Ready to fly? <Hyperlink Click="OnLaunch">Launch the game</Hyperlink>.
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

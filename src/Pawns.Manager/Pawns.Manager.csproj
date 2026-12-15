@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pawns Mod Loader: the window people open. Installs, switches and removes the loader and manages mods. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PawnsModLoader</AssemblyName>
+    <RootNamespace>Pawns.Manager</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Pawns Mod Loader</Product>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared.Install\*.cs" LinkBase="Shared.Install" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+
+  <!-- The Modding guide page: the guide itself, and the starter project it hands out. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\MODDING.md" LogicalName="guide.md" />
+    <EmbeddedResource Include="..\..\templates\StarterMod\**\*" Exclude="..\..\templates\StarterMod\bin\**;..\..\templates\StarterMod\obj\**"
+                      LogicalName="starter/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- The licenses travel with the program. -->
+  <ItemGroup>
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Build the loader first, then ship its files in loader\ beside the manager; Inject copies them into the game. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Pawns.Loader\Pawns.Loader.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Target Name="CopyLoader" AfterTargets="Build">
+    <ItemGroup>
+      <LoaderFiles Include="..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.dll;..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.xml;..\Pawns.Loader\bin\$(Configuration)\net9.0\0Harmony.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LoaderFiles)" DestinationFolder="$(OutDir)loader" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyLoaderOnPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <LoaderPublishFiles Include="..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.dll;..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.xml;..\Pawns.Loader\bin\$(Configuration)\net9.0\0Harmony.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LoaderPublishFiles)" DestinationFolder="$(PublishDir)loader" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

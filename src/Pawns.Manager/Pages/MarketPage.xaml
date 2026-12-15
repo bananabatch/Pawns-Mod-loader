@@ -1,0 +1,99 @@
+<UserControl x:Class="Pawns.Manager.Pages.MarketPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Pawns.Manager.Pages">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+        <local:NotVisible x:Key="NotVisible" />
+
+        <DataTemplate x:Key="ListingRow">
+            <Border x:Name="Row" Padding="10,12" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Width="44" Height="44" VerticalAlignment="Center">
+                        <Border Background="{Binding PlaceholderBrush}" Visibility="{Binding HasIcon, Converter={StaticResource NotVisible}}">
+                            <TextBlock Text="{Binding Initials}" FontFamily="{StaticResource DisplayFont}" FontSize="16"
+                                       Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                               Visibility="{Binding HasIcon, Converter={StaticResource Visible}}" />
+                    </Grid>
+                    <StackPanel Grid.Column="1" Margin="16,0,20,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Byline}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                        <TextBlock Text="{Binding Description}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"
+                                   Margin="0,3,0,0" ToolTip="{Binding Description}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="96" Click="OnInstall" Tag="{Binding}"
+                            Content="{Binding ActionText}" IsEnabled="{Binding CanInstall}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding CanInstall}" Value="False">
+                                        <Setter Property="Background" Value="{DynamicResource HoverBg}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBg}" />
+                </Trigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Shown once there is a list to look through -->
+        <DockPanel x:Name="Tools" Grid.Row="0" Margin="0,0,0,12" Visibility="Collapsed">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Grid Width="220">
+                    <TextBox x:Name="Search" AutomationProperties.Name="Search mods" Style="{StaticResource Field}" TextChanged="OnSearch" />
+                    <TextBlock x:Name="SearchHint" Text="Search mods" Foreground="{DynamicResource FaintBrush}" IsHitTestVisible="False"
+                               VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+                </Grid>
+                <Button Content="&#xE72C;" AutomationProperties.Name="Reload the list" Style="{StaticResource IconButton}" Height="33" Margin="4,0,0,0" Click="OnReload" ToolTip="Reload the list" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="KindAll" Content="All" Style="{StaticResource FilterButton}" GroupName="Kind" IsChecked="True" Checked="OnFilter" />
+                <RadioButton x:Name="KindCode" Content="Code mods" Style="{StaticResource FilterButton}" GroupName="Kind" Checked="OnFilter" />
+                <RadioButton x:Name="KindGame" Content="Game mods" Style="{StaticResource FilterButton}" GroupName="Kind" Checked="OnFilter" />
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <!-- Not open yet, or it could not load -->
+                <StackPanel x:Name="Closed" MaxWidth="620" HorizontalAlignment="Left">
+                    <TextBlock x:Name="ClosedTitle" Text="The marketplace isn't open yet." Style="{StaticResource Reading}" />
+                    <TextBlock x:Name="ClosedText" Style="{StaticResource Reading}"
+                               Text="When it opens, code mods and game mods will show up here, every one of them free. Until then you can load a mod list from an address you trust:" />
+                    <DockPanel Margin="0,2,0,0">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Load list" Click="OnLoadUrl" Margin="8,0,0,0" />
+                        <Grid>
+                            <TextBox x:Name="UrlBox" AutomationProperties.Name="Marketplace address" Style="{StaticResource Field}" TextChanged="OnUrlChanged" ToolTip="An https address of a marketplace mod list (JSON)" />
+                            <TextBlock x:Name="UrlHint" Text="https://example.com/pawns-mods.json" Foreground="{DynamicResource FaintBrush}"
+                                       IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+                        </Grid>
+                    </DockPanel>
+                </StackPanel>
+
+                <TextBlock x:Name="SourceText" Style="{StaticResource Body}" Margin="0,0,0,8" Visibility="Collapsed" />
+                <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

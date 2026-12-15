@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using Pawns.Install;
+using Pawns.Shared;
+
+namespace Pawns.Manager.Services;
+
+public enum LoaderState { NoGame, NotInstalled, Off, On, RemovedByUpdate, Outdated }
+
+/// <summary>Shared state and the actions the pages run. Pages refresh when <see cref="Changed"/> fires.</summary>
+public static class Shell
+{
+    public static ManagerSettings Settings { get; private set; } = new();
+    public static Game? Game { get; private set; }
+    public static MainWindow? Window { get; set; }
+
+    public static event Action? Changed;
+    public static void NotifyChanged() => Changed?.Invoke();
+
+    /// <summary>The loader files shipped beside the manager.</summary>
+    public static string BundledLoaderDir => Path.Combine(AppContext.BaseDirectory, "loader");
+    public static string Version => typeof(Shell).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
+
+    public static void Init()
+    {
+        Settings = ManagerSettings.Load();
+        string? dir = Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? Pawns.Manager.Services.Game.Detect();
+        if (dir != null) SetGame(dir);
+    }
+
+    public static void SetGame(string dir)
+    {
+        Game = new Game(dir);
+        Settings.GameDir = Game.GameDir;
+        Settings.Save();
+        NotifyChanged();
+    }
+
+    public static void Toast(string message) => Window?.ShowToast(message);
+
+    public static LoaderState Loader
+    {
+        get
+        {
+            if (Game == null) return LoaderState.NoGame;
+            var inj = Game.Injector;
+            if (!inj.HasLoaderFiles) return LoaderState.NotInstalled;
+            if (!inj.IsHooked) return Settings.WantLoaderOn ? LoaderState.RemovedByUpdate : LoaderState.Off;
+            return IsOutdated() ? LoaderState.Outdated : LoaderState.On;
+        }
+    }
+
+    static bool IsOutdated()
+    {
+        try
+        {
+            string bundled = Path.Combine(BundledLoaderDir, Injector.LoaderDll);
+            string installed = Path.Combine(Game!.Injector.LoaderDir, Injector.LoaderDll);
+            if (!File.Exists(bundled) || !File.Exists(installed)) return false;
+            // Any difference counts: the game should run exactly the loader this manager ships.
+            return !File.ReadAllBytes(bundled).AsSpan().SequenceEqual(File.ReadAllBytes(installed));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // ---- Loader on / off / remove --------------------------------------------------------------------
+
+    public static bool SwitchLoaderOn()
+    {
+        if (!RequireGame() || !RequireGameClosed("switch the loader on")) return false;
+        try
+        {
+            if (!File.Exists(Path.Combine(BundledLoaderDir, Injector.LoaderDll)))
+                throw new FileNotFoundException("The loader files are missing from the manager's loader folder. Download Pawns Mod Loader again.");
+            Game!.Injector.Inject(BundledLoaderDir);
+            Settings.WantLoaderOn = true;
+            Settings.Save();
+            Toast("Pawns Mod Loader is on. Code mods run the next time the game starts.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not switch the loader on", e.Message);
+            return false;
+        }
+        finally
+        {
+            NotifyChanged();
+        }
+    }
+
+    public static bool SwitchLoaderOff()
+    {
+        if (!RequireGame() || !RequireGameClosed("switch the loader off")) return false;
+        try
+        {
+            Game!.Injector.Eject();
+            Settings.WantLoaderOn = false;
+            Settings.Save();
+            Toast("Loader switched off. The game is back to normal; your mods still work as game mods.");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not switch the loader off", e.Message);
+            return false;
+        }
+        finally
+        {
+            NotifyChanged();
+        }
+    }
+
+    public static bool UninstallEverything()
+    {
+        if (!Dialog.Confirm("Uninstall Pawns Mod Loader?",
+                "This takes the loader out of Rocket Foundry, restores the game's original file and deletes the loader's settings, "
+                + "including which code mods you allowed.\n\nYour mods stay installed. Game mods keep working; code mods just won't run.",
+                "Uninstall", danger: true))
+            return false;
+        if (Game != null)
+        {
+            if (!RequireGameClosed("uninstall the loader")) return false;
+            try
+            {
+                Game.Injector.Remove();
+            }
+            catch (Exception e)
+            {
+                Dialog.Info("Could not uninstall", e.Message);
+                return false;
+            }
+        }
+        ManagerSettings.DeleteAll();
+        Dialog.Info("Pawns Mod Loader is uninstalled",
+            "The game is back to how it was. You can delete this manager's folder now, or open it again any time to reinstall.");
+        Application.Current.Shutdown();
+        return true;
+    }
+
+    // ---- Mods ----------------------------------------------------------------------------------------
+
+    public static void InstallModFile(string path)
+    {
+        if (!RequireGameClosed("install a mod")) return;
+        try
+        {
+            var package = ModInstaller.InstallArchive(path, Game?.ModsRoot ?? ModInstaller.DefaultModsRoot);
+            Toast($"Installed {package.Name} {package.Version}.");
+            NotifyChanged();
+            if (package.HasCode && Game != null
+                && !LoaderSettings.Load(Game.Injector.LoaderDir).IsApproved(package.Id, package.CodeHash()))
+                Approve(package);
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not install " + Path.GetFileName(path), e.Message);
+        }
+    }
+
+    public static void ChooseModFiles()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Add a mod",
+            Filter = "Rocket Foundry mods (*.spacemod)|*.spacemod",
+            Multiselect = true,
+        };
+        if (dialog.ShowDialog(Window) != true) return;
+        foreach (string file in dialog.FileNames) InstallModFile(file);
+    }
+
+    public static void Approve(PawnsPackage package)
+    {
+        if (!RequireGame()) return;
+        int files = Directory.Exists(package.CodeDirectory) ? Directory.GetFiles(package.CodeDirectory, "*", SearchOption.AllDirectories).Length : 0;
+        string hash = package.CodeHash();
+        if (!Dialog.Confirm($"Allow code from {package.Name}?",
+                $"{package.Name} {package.Version}" + (string.IsNullOrWhiteSpace(package.Author) ? "" : $" by {package.Author}") + $" contains code ({files} file{(files == 1 ? "" : "s")}).\n\n"
+                + "Code mods can do anything the game can do on your computer, including reading and changing your files. "
+                + "Only allow mods from people you trust.\n\n"
+                + $"Code fingerprint: {hash[..16]}\nIf the code changes, you will be asked again.",
+                "Allow code"))
+            return;
+
+        var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
+        settings.Approve(package.Id, hash);
+        settings.SetDisabled(package.Id, false);
+        Directory.CreateDirectory(Game.Injector.LoaderDir);
+        settings.Save(Game.Injector.LoaderDir);
+        Toast(Game.IsRunning ? $"{package.Name} is allowed. Restart the game to run it." : $"{package.Name} is allowed.");
+        NotifyChanged();
+    }
+
+    public static void SetEnabled(ModItem item, bool on)
+    {
+        if (!RequireGame()) return;
+        var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
+        settings.SetDisabled(item.Id, !on);
+        Directory.CreateDirectory(Game.Injector.LoaderDir);
+        settings.Save(Game.Injector.LoaderDir);
+        if (Game.IsRunning) Toast($"{item.Name} will be {(on ? "on" : "off")} after the game restarts.");
+        NotifyChanged();
+    }
+
+    public static void Uninstall(ModItem item)
+    {
+        if (!Dialog.Confirm($"Uninstall {item.Name}?",
+                "This deletes the mod from the game's mods folder. Worlds that use it won't open until you install it again.",
+                "Uninstall", danger: true))
+            return;
+        if (!RequireGameClosed("uninstall a mod")) return;
+        try
+        {
+            ModInstaller.Uninstall(Game?.ModsRoot ?? ModInstaller.DefaultModsRoot, item.Id);
+            Toast($"Uninstalled {item.Name}.");
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not uninstall " + item.Name, e.Message);
+        }
+        NotifyChanged();
+    }
+
+    public static void OpenFolder(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(path);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception e)
+        {
+            Toast("Could not open the folder: " + e.Message);
+        }
+    }
+
+    // ---- Game buttons --------------------------------------------------------------------------------
+
+    public static void KillGame()
+    {
+        if (Game == null || !Game.IsRunning) return;
+        if (!Dialog.Confirm("Kill the game?", "Rocket Foundry closes straight away. Anything you haven't saved in the game is lost.", "Kill game", danger: true))
+            return;
+        int n = Game.Kill();
+        Toast(n > 0 ? "Game closed." : "The game was already closed.");
+        NotifyChanged();
+    }
+
+    /// <summary>Starts the game, or brings it forward if it is open. Returns once it is running.</summary>
+    public static async Task LaunchGame()
+    {
+        if (!RequireGame()) return;
+        try
+        {
+            if (Game!.IsRunning)
+            {
+                FocusGame();
+                return;
+            }
+            using var process = Game.Launch();
+            Toast(Loader is LoaderState.On or LoaderState.Outdated
+                ? "Starting Rocket Foundry…"
+                : "Starting Rocket Foundry without the loader, so code mods won't run.");
+            for (int i = 0; i < 40 && !Game.IsRunning; i++) await Task.Delay(250);
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not start the game", e.Message);
+        }
+        finally
+        {
+            NotifyChanged();
+        }
+    }
+
+    public static async Task OpenModCreator()
+    {
+        if (!RequireGame()) return;
+        bool loaderOn = Loader is LoaderState.On or LoaderState.Outdated;
+        try
+        {
+            if (Game!.IsRunning)
+            {
+                var status = Game.ReadStatus();
+                if (loaderOn && Game.IsLive(status) && status!.GameReady)
+                {
+                    Game.SendCommand("open-mod-creator");
+                    FocusGame();
+                    Toast("Opening the mod creator in the game.");
+                }
+                else
+                {
+                    FocusGame();
+                    Toast("The game is open. Choose Mods on its main menu to reach the mod creator.");
+                }
+                return;
+            }
+
+            using var process = Game.Launch();
+            if (!loaderOn)
+            {
+                Toast("Starting the game. Choose Mods on its main menu to reach the mod creator.");
+                return;
+            }
+            Toast("Starting the game and opening the mod creator…");
+            if (await Game.WaitForReady(process.Id, TimeSpan.FromSeconds(120)))
+            {
+                Game.SendCommand("open-mod-creator");
+                FocusGame();
+            }
+            else
+            {
+                Toast("The game took too long to start. Choose Mods on its main menu to reach the mod creator.");
+            }
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not open the mod creator", e.Message);
+        }
+        finally
+        {
+            NotifyChanged();
+        }
+    }
+
+    static void FocusGame()
+    {
+        foreach (var p in Game!.Processes())
+        {
+            using (p)
+            {
+                if (p.MainWindowHandle == IntPtr.Zero) continue;
+                ShowWindow(p.MainWindowHandle, 9 /* SW_RESTORE */);
+                SetForegroundWindow(p.MainWindowHandle);
+            }
+        }
+    }
+
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    // ---- Guards ---------------------------------------------------------------------------------------
+
+    static bool RequireGame()
+    {
+        if (Game != null) return true;
+        Dialog.Info("Rocket Foundry not found", "Choose the game's folder in Settings first (the folder with RocketFoundry.exe in it).");
+        return false;
+    }
+
+    static bool RequireGameClosed(string what)
+    {
+        if (Game == null || !Game.IsRunning) return true;
+        if (!Dialog.Confirm("Close the game first",
+                $"Rocket Foundry is running. To {what}, the game has to be closed.\n\nKill it now? Anything you haven't saved in the game is lost.",
+                "Kill game and continue", danger: true))
+            return false;
+        Game.Kill();
+        return !Game.IsRunning;
+    }
+}

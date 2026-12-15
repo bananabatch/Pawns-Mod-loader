@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- Line numbers in error logs, without the builder's folder names ending up in the files people download. -->
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildThisFileDirectory)=./</PathMap>
+  </PropertyGroup>
+</Project>

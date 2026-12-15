@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+*.user
+
+# Your own game folder, different on every computer
+GameDir.props
+
+# Never commit the game's files
+RocketFoundry*.dll
+GodotSharp.dll

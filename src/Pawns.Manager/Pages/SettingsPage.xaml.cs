@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+using Pawns.Manager.Services;
+
+namespace Pawns.Manager.Pages;
+
+public partial class SettingsPage : UserControl
+{
+    bool loading;
+
+    public SettingsPage()
+    {
+        InitializeComponent();
+        BuildSwatches();
+        loading = true;
+        OpacitySlider.Value = Math.Round((1 - Shell.Settings.Opacity) * 100);
+        OpacityValue.Text = $"{OpacitySlider.Value:0}%";
+        loading = false;
+        Loaded += (_, _) => Refresh();
+    }
+
+    void BuildSwatches()
+    {
+        Swatches.Children.Clear();
+        foreach (var p in Themes.All)
+        {
+            var preview = new Grid { Width = 132, Height = 72 };
+            preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+            preview.ColumnDefinitions.Add(new ColumnDefinition());
+            var side = new Border { Background = Themes.Brush(p.Sidebar) };
+            side.Child = new Ellipse(p.Accent);
+            var body = new Border { Background = Themes.Brush(p.Window), Padding = new Thickness(8) };
+            var lines = new StackPanel();
+            lines.Children.Add(new Border { Height = 6, Width = 54, Background = Themes.Brush(p.Text, 0.85), HorizontalAlignment = HorizontalAlignment.Left });
+            lines.Children.Add(new Border { Height = 18, Background = Themes.Brush(p.Surface), Margin = new Thickness(0, 7, 0, 0) });
+            lines.Children.Add(new Border { Height = 8, Width = 30, Background = Themes.Brush(p.Accent), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 7, 0, 0) });
+            body.Child = lines;
+            Grid.SetColumn(body, 1);
+            preview.Children.Add(side);
+            preview.Children.Add(body);
+
+            var label = new TextBlock { Text = p.Name, FontSize = 13, Margin = new Thickness(2, 7, 0, 0) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            var content = new StackPanel();
+            content.Children.Add(preview);
+            content.Children.Add(label);
+
+            var button = new RadioButton
+            {
+                GroupName = "Theme",
+                Content = content,
+                Tag = p.Id,
+                IsChecked = p.Id == Shell.Settings.Theme,
+                Margin = new Thickness(0, 0, 12, 12),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Template = SwatchTemplate(),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(button, p.Name + " colour scheme");
+            button.Checked += OnTheme;
+            Swatches.Children.Add(button);
+        }
+    }
+
+    static ControlTemplate SwatchTemplate()
+    {
+        var template = new ControlTemplate(typeof(RadioButton));
+        var border = new FrameworkElementFactory(typeof(Border), "Ring");
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+        border.SetValue(Border.PaddingProperty, new Thickness(4));
+        border.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+        border.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        template.VisualTree = border;
+        var check = new Trigger { Property = RadioButton.IsCheckedProperty, Value = true };
+        check.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("AccentBrush"), "Ring"));
+        template.Triggers.Add(check);
+        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension("HoverBg"), "Ring"));
+        template.Triggers.Add(hover);
+        return template;
+    }
+
+    public void Refresh()
+    {
+        var game = Shell.Game;
+        GamePath.Text = game?.GameDir ?? "Not found. Choose the folder with RocketFoundry.exe in it.";
+        ModsPath.Text = game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot;
+
+        var state = Shell.Loader;
+        (string word, string colour, string info) = state switch
+        {
+            LoaderState.On => ("On.", "GoodBrush",
+                "The loader is injected into the game. Code mods you allow run every time Rocket Foundry starts."),
+            LoaderState.Outdated => ("Update ready.", "WarnBrush",
+                "The loader is on, and this manager has a newer version of it. Update to get the fixes."),
+            LoaderState.Off => ("Off.", "WarnBrush",
+                "The loader is installed but not injected, so the game runs unmodified. Switch it back on any time."),
+            LoaderState.RemovedByUpdate => ("Needs a re-inject.", "WarnBrush",
+                "A Rocket Foundry update replaced the file the loader hooks into. Inject again to switch it back on."),
+            LoaderState.NotInstalled => ("Not installed.", "WarnBrush",
+                "Install the loader into the game to run code mods. The game's original file is backed up first."),
+            _ => ("No game.", "BadBrush", "Choose the game's folder below first."),
+        };
+        LoaderWord.Text = word;
+        LoaderWord.Foreground = (Brush)FindResource(colour);
+        LoaderInfo.Text = info;
+
+        LoaderOnButton.Content = state switch
+        {
+            LoaderState.NotInstalled => "Install into game",
+            LoaderState.Outdated => "Update loader",
+            LoaderState.On => "Re-inject",
+            _ => "Inject into game",
+        };
+        LoaderOnButton.IsEnabled = state != LoaderState.NoGame;
+        LoaderOffButton.IsEnabled = state is LoaderState.On or LoaderState.Outdated;
+    }
+
+    void OnTheme(object sender, RoutedEventArgs e)
+    {
+        if (sender is not RadioButton { Tag: string id }) return;
+        Shell.Settings.Theme = id;
+        Shell.Settings.Save();
+        Themes.Apply(id, Shell.Settings.Opacity);
+        Shell.NotifyChanged();
+    }
+
+    void OnOpacity(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (OpacityValue == null) return;
+        OpacityValue.Text = $"{e.NewValue:0}%";
+        if (loading) return;
+        Shell.Settings.Opacity = 1 - e.NewValue / 100;
+        Shell.Settings.Save();
+        Themes.Apply(Shell.Settings.Theme, Shell.Settings.Opacity);
+    }
+
+    void OnLoaderOn(object sender, RoutedEventArgs e) => Shell.SwitchLoaderOn();
+    void OnLoaderOff(object sender, RoutedEventArgs e) => Shell.SwitchLoaderOff();
+    void OnUninstall(object sender, RoutedEventArgs e) => Shell.UninstallEverything();
+
+    void OnChangeGame(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose the Rocket Foundry folder (with RocketFoundry.exe in it)" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        string? dir = Game.Validate(dialog.FolderName);
+        if (dir == null)
+        {
+            Dialog.Info("That isn't the Rocket Foundry folder", "Choose the folder that has RocketFoundry.exe and the data_RocketFoundry_windows_x86_64 folder in it.");
+            return;
+        }
+        Shell.SetGame(dir);
+    }
+
+    void OnOpenGame(object sender, RoutedEventArgs e)
+    {
+        if (Shell.Game != null) Shell.OpenFolder(Shell.Game.GameDir);
+    }
+
+    void OnOpenMods(object sender, RoutedEventArgs e) => Shell.OpenFolder(ModsPath.Text);
+
+    /// <summary>The accent dot on a theme swatch.</summary>
+    sealed class Ellipse : Border
+    {
+        public Ellipse(string hex)
+        {
+            Width = 12;
+            Height = 12;
+            CornerRadius = new CornerRadius(6);
+            Background = Themes.Brush(hex);
+            VerticalAlignment = VerticalAlignment.Top;
+            Margin = new Thickness(0, 9, 0, 0);
+        }
+    }
+}

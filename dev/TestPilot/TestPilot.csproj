@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Developer tool for testing mods in the background. Not for release. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AssemblyName>TestPilot</AssemblyName>
+    <ModId>pawn.testpilot</ModId>
+  </PropertyGroup>
+
+  <Import Project="..\..\src\GameReferences.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Pawns.Loader\Pawns.Loader.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- Assemble the package: content from package/, the DLL into .pawns/, then zip it as a .spacemod. -->
+  <Target Name="PackMod" AfterTargets="Build">
+    <PropertyGroup>
+      <PackDir>$(MSBuildProjectDirectory)\bin\package\</PackDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <PackContent Include="package\**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PackDir)" />
+    <Copy SourceFiles="@(PackContent)" DestinationFiles="@(PackContent->'$(PackDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(PackDir).pawns" />
+    <ZipDirectory SourceDirectory="$(PackDir)" DestinationFile="$(MSBuildProjectDirectory)\bin\TestPilot.spacemod" Overwrite="true" />
+    <Message Importance="high" Text="Packed bin\TestPilot.spacemod" />
+  </Target>
+</Project>

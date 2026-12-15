@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+*.user
+.vs/
+dist/
+
+# Never commit game files, decompiled game code or extracted game assets
+# (they belong to the Rocket Foundry devs)
+decompiled/
+reference/
+*.pck
+RocketFoundry*.dll
+GodotSharp.dll

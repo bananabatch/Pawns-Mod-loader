@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Compile against the game's own assemblies without shipping them.
+    GameDir defaults to the folder that holds this repo (the repo lives inside the game folder);
+    override with: dotnet build -p:GameDir="C:\path\to\RocketFoundry"
+  -->
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildThisFileDirectory)..\..\</GameDir>
+    <GameDataDir>$(GameDir)data_RocketFoundry_windows_x86_64\</GameDataDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="GodotSharp"><HintPath>$(GameDataDir)GodotSharp.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry"><HintPath>$(GameDataDir)RocketFoundry.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry.Content"><HintPath>$(GameDataDir)RocketFoundry.Content.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry.Core"><HintPath>$(GameDataDir)RocketFoundry.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry.Foundation"><HintPath>$(GameDataDir)RocketFoundry.Foundation.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

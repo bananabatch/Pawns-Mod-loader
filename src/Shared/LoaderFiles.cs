@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Pawns.Shared;
+
+/// <summary>
+/// Files the manager and the in-game loader use to talk to each other. All live in the game's
+/// data_RocketFoundry_*/PawnsModLoader/ folder:
+///   settings.json   written by the manager: which code mods are approved (by code hash) or switched off, theme
+///   status.json     written by the loader each launch: which code mods loaded or failed, and why
+///   commands/*.cmd  dropped by the manager, picked up by the running game (e.g. open-mod-creator)
+/// </summary>
+public static class LoaderFiles
+{
+    public const string FolderName = "PawnsModLoader";
+
+    public static string Settings(string loaderDir) => Path.Combine(loaderDir, "settings.json");
+    public static string Status(string loaderDir) => Path.Combine(loaderDir, "status.json");
+    public static string Commands(string loaderDir) => Path.Combine(loaderDir, "commands");
+
+    public static JsonObject ReadJson(string path)
+    {
+        try { return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject() : new JsonObject(); }
+        catch { return new JsonObject(); }
+    }
+
+    public static void WriteJson(string path, JsonObject json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + ".tmp";
+        File.WriteAllText(temp, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        File.Move(temp, path, overwrite: true);
+    }
+}
+
+/// <summary>settings.json, read by the loader and written by the manager.</summary>
+public sealed class LoaderSettings
+{
+    readonly JsonObject json;
+    LoaderSettings(JsonObject json) => this.json = json;
+
+    public static LoaderSettings Load(string loaderDir) => new(LoaderFiles.ReadJson(LoaderFiles.Settings(loaderDir)));
+    public void Save(string loaderDir) => LoaderFiles.WriteJson(LoaderFiles.Settings(loaderDir), json);
+
+    JsonObject Approved => json["approved"] as JsonObject ?? (JsonObject)(json["approved"] = new JsonObject());
+    JsonArray Disabled => json["disabled"] as JsonArray ?? (JsonArray)(json["disabled"] = new JsonArray());
+
+    public bool IsApproved(string modId, string codeHash) =>
+        Approved[modId] is JsonValue v && v.TryGetValue<string>(out var h) && h == codeHash;
+
+    public void Approve(string modId, string codeHash) => Approved[modId] = codeHash;
+
+    public bool IsDisabled(string modId) => Disabled.Any(n => n?.GetValue<string>() == modId);
+
+    public void SetDisabled(string modId, bool disabled)
+    {
+        var list = Disabled;
+        foreach (var n in list.Where(n => n?.GetValue<string>() == modId).ToList()) list.Remove(n);
+        if (disabled) list.Add(modId);
+    }
+
+    public string Theme
+    {
+        get => json["theme"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "graphite";
+        set => json["theme"] = value;
+    }
+
+    public IEnumerable<string> DisabledIds => Disabled.Select(n => n?.GetValue<string>() ?? "").Where(s => s.Length > 0);
+}

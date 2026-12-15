@@ -1,0 +1,83 @@
+<Window x:Class="Pawns.Manager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pawns Mod Loader" Width="1100" Height="700" MinWidth="880" MinHeight="560"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterScreen" AllowDrop="True"
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}"
+        TextOptions.TextFormattingMode="Display">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="7" GlassFrameThickness="0" CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+
+    <Border x:Name="Frame" Background="{DynamicResource WindowBg}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="SidebarColumn" Width="220" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Title bar ===== -->
+            <DockPanel Grid.ColumnSpan="2" Background="{DynamicResource SidebarBg}" MouseLeftButtonDown="OnDragArea">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="&#xE921;" AutomationProperties.Name="Minimise" Style="{StaticResource TitleButton}" Click="OnMinimize" ToolTip="Minimise" />
+                    <Button x:Name="MaxButton" AutomationProperties.Name="Maximise" Content="&#xE922;" Style="{StaticResource TitleButton}" Click="OnMaximize" ToolTip="Maximise" />
+                    <Button Content="&#xE8BB;" AutomationProperties.Name="Close" Style="{StaticResource CloseButton}" Click="OnClose" ToolTip="Close" />
+                </StackPanel>
+                <TextBlock Text="&#x265F;" FontFamily="Segoe UI Symbol" FontSize="15" Foreground="{DynamicResource AccentBrush}" Width="48"
+                           TextAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
+                <TextBlock Text="Pawns Mod Loader" FontSize="12" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- ===== Sidebar ===== -->
+            <DockPanel Grid.Row="1" Background="{DynamicResource SidebarBg}" ClipToBounds="True" LastChildFill="False">
+                <Button DockPanel.Dock="Top" HorizontalAlignment="Left" Content="&#xE700;" AutomationProperties.Name="Menu" Style="{StaticResource IconButton}"
+                        Width="48" Height="40" FontSize="16" Foreground="{DynamicResource TextBrush}" Click="OnMenu" ToolTip="Show or hide the names" />
+                <RadioButton x:Name="NavHome" DockPanel.Dock="Top" Content="Home" Tag="&#xE80F;" Style="{StaticResource NavButton}" IsChecked="True" Checked="OnNav" />
+                <RadioButton x:Name="NavMods" DockPanel.Dock="Top" Content="Mods" Tag="&#xEA86;" Style="{StaticResource NavButton}" Checked="OnNav" />
+                <RadioButton x:Name="NavMarket" DockPanel.Dock="Top" Content="Mod Marketplace" Tag="&#xE719;" Style="{StaticResource NavButton}" Checked="OnNav" />
+                <RadioButton x:Name="NavGuide" DockPanel.Dock="Top" Content="Modding guide" Tag="&#xE82D;" Style="{StaticResource NavButton}" Checked="OnNav" />
+                <RadioButton x:Name="NavSettings" DockPanel.Dock="Top" Content="Settings" Tag="&#xE713;" Style="{StaticResource NavButton}" Checked="OnNav" />
+
+                <RadioButton x:Name="NavAbout" DockPanel.Dock="Bottom" Content="About" Tag="&#xE897;" Style="{StaticResource NavButton}" Checked="OnNav" />
+                <StackPanel x:Name="GameRow" DockPanel.Dock="Bottom" Orientation="Horizontal" Height="40" Background="Transparent">
+                    <TextBlock x:Name="GameGlyph" FontFamily="{StaticResource IconFont}" FontSize="16" Width="48" TextAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="GameText" FontSize="14" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel x:Name="LoaderRow" DockPanel.Dock="Bottom" Orientation="Horizontal" Height="40" Background="Transparent">
+                    <TextBlock x:Name="LoaderGlyph" FontFamily="{StaticResource IconFont}" FontSize="16" Width="48" TextAlignment="Center" VerticalAlignment="Center" />
+                    <TextBlock x:Name="LoaderText" FontSize="14" VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- ===== Page ===== -->
+            <Grid Grid.Row="1" Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="PageTitle" Style="{StaticResource PageHeading}" Margin="32,20,32,14" />
+                <ContentControl x:Name="PageHost" Grid.Row="1" Margin="32,0,24,0" Focusable="False" />
+
+                <!-- Messages on the left, the game's buttons bottom right -->
+                <DockPanel Grid.Row="2" Margin="32,14,24,18">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button x:Name="ModCreatorButton" Content="Mod creator" Style="{StaticResource GhostButton}" Click="OnModCreator" Margin="0,0,8,0"
+                                ToolTip="Open the game's mod creator (starts the game if needed)" />
+                        <Button x:Name="KillButton" Content="Kill game" Style="{StaticResource DangerButton}" Click="OnKill" Margin="0,0,8,0"
+                                ToolTip="Close Rocket Foundry straight away" />
+                        <Button x:Name="LaunchButton" Content="Launch game" Style="{StaticResource PrimaryButton}" Click="OnLaunch" MinWidth="120"
+                                ToolTip="Start Rocket Foundry" />
+                    </StackPanel>
+                    <TextBlock x:Name="Toast" Style="{StaticResource Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               TextWrapping="NoWrap" Margin="0,0,16,0" />
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

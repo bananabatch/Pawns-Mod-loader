@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A Rocket Foundry code mod. `dotnet build -c Release` makes bin\MyMod.spacemod. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MyMod</AssemblyName>
+    <RootNamespace>MyMod</RootNamespace>
+    <!-- Line numbers in error logs, without your folder names ending up in the DLL. -->
+    <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+    <!-- Puts the DLLs of any NuGet package you add beside yours, so they get packed too. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!-- Where the game is. Edit GameDir.props, or build with -p:GameDir="D:\Games\RocketFoundry". -->
+  <Import Project="GameDir.props" Condition="'$(GameDir)' == '' And Exists('GameDir.props')" />
+  <PropertyGroup>
+    <GameData>$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_windows_x86_64\</GameData>
+    <LoaderDir>$(GameData)PawnsModLoader\</LoaderDir>
+  </PropertyGroup>
+
+  <!-- Private=false: compile against these, but never ship them. Your mod uses the copies in the game. -->
+  <ItemGroup>
+    <Reference Include="GodotSharp" HintPath="$(GameData)GodotSharp.dll" Private="false" />
+    <Reference Include="RocketFoundry" HintPath="$(GameData)RocketFoundry.dll" Private="false" />
+    <Reference Include="RocketFoundry.Core" HintPath="$(GameData)RocketFoundry.Core.dll" Private="false" />
+    <Reference Include="RocketFoundry.Content" HintPath="$(GameData)RocketFoundry.Content.dll" Private="false" />
+    <Reference Include="RocketFoundry.Foundation" HintPath="$(GameData)RocketFoundry.Foundation.dll" Private="false" />
+    <Reference Include="Pawns.Loader" HintPath="$(LoaderDir)Pawns.Loader.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(LoaderDir)0Harmony.dll" Private="false" />
+  </ItemGroup>
+
+  <Target Name="CheckGameDir" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameData)GodotSharp.dll')"
+           Text="Rocket Foundry not found at &quot;$(GameDir)&quot;. Put the game's folder in GameDir.props." />
+    <Error Condition="!Exists('$(LoaderDir)Pawns.Loader.dll')"
+           Text="Pawns Mod Loader is not installed in that game. Open PawnsModLoader.exe, go to Settings and install it." />
+  </Target>
+
+  <!-- package\ plus your DLL (in .pawns\) is the mod. Zip it as a .spacemod. -->
+  <Target Name="PackMod" AfterTargets="Build">
+    <PropertyGroup>
+      <PackDir>$(MSBuildProjectDirectory)\bin\package\</PackDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <PackContent Include="package\**\*" />
+      <PackDll Include="$(TargetPath)" />
+      <PackDll Include="@(ReferenceCopyLocalPaths)" Condition="'%(Extension)' == '.dll'" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PackDir)" />
+    <Copy SourceFiles="@(PackContent)" DestinationFiles="@(PackContent->'$(PackDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(PackDll)" DestinationFolder="$(PackDir).pawns" />
+    <ZipDirectory SourceDirectory="$(PackDir)" DestinationFile="$(MSBuildProjectDirectory)\bin\$(AssemblyName).spacemod" Overwrite="true" />
+    <Message Importance="high" Text="Packed bin\$(AssemblyName).spacemod" />
+  </Target>
+</Project>

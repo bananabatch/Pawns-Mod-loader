@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 4,
+  "id": "pawn.hellopawns",
+  "name": "Hello Pawns",
+  "version": "0.1.0",
+  "author": "Pawn",
+  "description": "Example code mod for Pawns Mod Loader. Says hello on the main menu.",
+  "loadOrder": 100
+}

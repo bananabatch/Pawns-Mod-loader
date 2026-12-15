@@ -1,0 +1,16 @@
+<UserControl x:Class="Pawns.Manager.Pages.AboutPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+        <TextBlock x:Name="VersionLine" Style="{StaticResource Reading}" />
+        <TextBlock Style="{StaticResource Reading}" Text="Made by Pawn, a fan of the game. It isn't made or supported by the developers of Rocket Foundry." />
+        <TextBlock Style="{StaticResource Reading}">
+            It is free and open source, under the Mozilla Public License 2.0. You can read the <Hyperlink Click="OnSource">source code</Hyperlink> on GitHub. The license, and those of the libraries it uses, are in the same folder as this program.
+        </TextBlock>
+        <TextBlock Style="{StaticResource Reading}"
+                   Text="Mods with code run with full access to your computer, so only allow code from people you trust. The manager asks before a mod's code runs for the first time, and again whenever that code changes." />
+        <TextBlock Style="{StaticResource Reading}">
+            To take the loader out of the game, go to <Hyperlink Click="OnSettings">Settings</Hyperlink>.
+        </TextBlock>
+    </StackPanel>
+</UserControl>
