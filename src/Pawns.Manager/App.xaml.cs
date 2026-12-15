@@ -20,6 +20,7 @@ public partial class App : Application
         Shell.Window = window;
         MainWindow = window;
         window.Show();
+        _ = Shell.SearchForGame();
 
         // Opening a .spacemod with the manager (or dropping it on the exe) installs it.
         foreach (string arg in e.Args)

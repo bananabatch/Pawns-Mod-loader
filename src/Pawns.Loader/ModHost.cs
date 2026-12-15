@@ -17,7 +17,7 @@ static class ModHost
     public sealed class Entry
     {
         public required PawnsPackage Package { get; init; }
-        public string State { get; set; } = "pending";   // loaded, failed, disabled, needs-approval, data-only
+        public string State { get; set; } = "pending";   // loaded, failed, disabled, needs-approval, safe-mode, data-only
         public string? Error { get; set; }
         public PawnsModContext? Context { get; set; }
         public List<IPawnsMod> Instances { get; } = new();
@@ -60,8 +60,17 @@ static class ModHost
                 Fail(entry, $"needs Pawns Mod Loader {package.MinLoaderVersion} or newer");
                 continue;
             }
+            if (StartGuard.SafeMode)
+            {
+                entry.State = "safe-mode";
+                Log.Info($"{package.Id} {package.Version}: left out, safe mode");
+                continue;
+            }
+            if (GameVersion.Differs(package.GameVersion, Pawns.Loader.Entry.GameVersion))
+                Log.Warn($"{package.Id} {package.Version} was made for game version {package.GameVersion}, this is {Pawns.Loader.Entry.GameVersion}");
             Load(entry);
         }
+        StartGuard.Loading(null);
         Log.Info($"{LoadedCount} code mod(s) loaded, {entries.Count(e => e.Package.HasCode)} with code, {entries.Count} mods installed");
     }
 
@@ -70,6 +79,7 @@ static class ModHost
         var p = entry.Package;
         try
         {
+            StartGuard.Loading(p.Id);
             Resolver.AddModDirectory(p.CodeDirectory, p.Id);
             var context = new PawnsModContext(p.Id, p.Name, p.Version, p.Directory, p.CodeDirectory);
             entry.Context = context;
@@ -109,17 +119,21 @@ static class ModHost
         foreach (var assembly in modAssemblies) RegisterGodotScripts(assembly);
         foreach (var entry in entries.Where(e => e.State == "loaded"))
         {
+            StartGuard.Loading(entry.Package.Id);
             foreach (var mod in entry.Instances)
             {
                 try { mod.OnGameReady(entry.Context!); }
                 catch (Exception e) { Fail(entry, "OnGameReady: " + e); }
             }
         }
+        StartGuard.Loading(null);
         WriteStatus();
     }
 
     static void Fail(Entry entry, string error)
     {
+        if (GameVersion.Differs(entry.Package.GameVersion, Pawns.Loader.Entry.GameVersion))
+            error = $"This mod was made for Rocket Foundry {entry.Package.GameVersion} and you have {Pawns.Loader.Entry.GameVersion}, which may be why.\n\n{error}";
         entry.State = "failed";
         entry.Error = error;
         Log.Error($"{entry.Package.Id} {entry.Package.Version} failed: {error}");
@@ -164,6 +178,9 @@ static class ModHost
                 ["loaderVersion"] = Pawns.Loader.Entry.Version,
                 ["processId"] = Environment.ProcessId,
                 ["gameReady"] = isGameReady,
+                ["gameVersion"] = Pawns.Loader.Entry.GameVersion,
+                ["safeMode"] = StartGuard.SafeMode,
+                ["safeModeMod"] = StartGuard.Blamed,
                 ["updatedUtc"] = DateTime.UtcNow.ToString("o"),
                 ["mods"] = mods,
             });

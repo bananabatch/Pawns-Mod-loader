@@ -12,9 +12,14 @@ public static class Entry
 {
     public const string Version = "0.1.0";
 
+    /// <summary>The game version this loader was last tested with. Others are fine too; a difference is only noted in the log.</summary>
+    const string TestedGameVersion = "0.8.16";
+
     static int booted;
     internal static string LoaderDir { get; private set; } = "";
     internal static string GameDataRoot { get; private set; } = "";
+    /// <summary>The running game's version, or null if it couldn't be read.</summary>
+    internal static string? GameVersion { get; private set; }
 
     /// <summary>
     /// The load context the game runs in (Godot's IsolatedComponentLoadContext). The hook loads the loader here, and
@@ -49,10 +54,17 @@ public static class Entry
             GameDataRoot = ResolveUserDataRoot();
             Log.Info("Game user data: " + GameDataRoot);
 
+            GameVersion = Pawns.Shared.GameVersion.Read(Path.GetFullPath(Path.Combine(LoaderDir, "..", "..")));
+            Log.Info("Game version: " + (GameVersion ?? "unknown")
+                + (Pawns.Shared.GameVersion.Differs(TestedGameVersion, GameVersion) ? $" (this loader was tested with {TestedGameVersion})" : ""));
+            StartGuard.Begin(LoaderDir);
+
             HarmonyJsonFix.Apply();
 
             // Core patches first: the game's mod checker must accept .pawns/ before the game imports mods.
-            GamePatches.Apply(new HarmonyLib.Harmony("pawns.loader"));
+            var harmony = new HarmonyLib.Harmony("pawns.loader");
+            GamePatches.Apply(harmony);
+            Privacy.Apply(harmony);
 
             ModHost.LoadAll(Path.Combine(GameDataRoot, "mods"));
         }

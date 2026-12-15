@@ -128,13 +128,14 @@ public partial class MainWindow : Window
             LoaderState.Off => ("Loader off", false),
             LoaderState.RemovedByUpdate => ("Loader needs a re-inject", false),
             LoaderState.NotInstalled => ("Loader not installed", false),
+            LoaderState.NoGame when Shell.Searching => ("Looking for the game", false),
             _ => ("Loader has no game", false),
         };
         LoaderText.Text = text;
         LoaderGlyph.Text = good ? Tick : Warning;
         LoaderGlyph.Foreground = (Brush)FindResource(good ? "GoodBrush" : "WarnBrush");
 
-        GameText.Text = game == null ? "Game not found" : running ? "Game running" : "Game not running";
+        GameText.Text = game == null ? Shell.Searching ? "Looking for the game" : "Game not found" : running ? "Game running" : "Game not running";
         GameGlyph.Text = running ? Tick : Warning;
         GameGlyph.Foreground = (Brush)FindResource(running ? "GoodBrush" : "WarnBrush");
         ShowSidebar();

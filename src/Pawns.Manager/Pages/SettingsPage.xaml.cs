@@ -86,7 +86,7 @@ public partial class SettingsPage : UserControl
     public void Refresh()
     {
         var game = Shell.Game;
-        GamePath.Text = game?.GameDir ?? "Not found. Choose the folder with RocketFoundry.exe in it.";
+        GamePath.Text = game?.GameDir ?? (Shell.Searching ? "Looking for it…" : "Not found. Choose the folder with RocketFoundry.exe in it.");
         ModsPath.Text = game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot;
 
         var state = Shell.Loader;

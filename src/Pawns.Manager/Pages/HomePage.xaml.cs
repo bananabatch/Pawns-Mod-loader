@@ -23,11 +23,13 @@ public partial class HomePage : UserControl
     {
         (LoaderSays.Text, LoaderLinkText.Text, loaderAction) = Shell.Loader switch
         {
+            LoaderState.On when Shell.Game!.CrashedWhileStarting => ("The game crashed while starting last time, so the next start leaves code mods out. ", "See more.", () => Shell.Window?.ShowMods()),
             LoaderState.On => ("The loader is on, so the code mods you allow run every time the game starts.", "", (Action?)null),
             LoaderState.Outdated => ("The loader is on, but this manager has a newer one. ", "Update the loader.", () => Shell.SwitchLoaderOn()),
             LoaderState.Off => ("The loader is off, so the game runs without code mods. ", "Switch it on.", () => Shell.SwitchLoaderOn()),
             LoaderState.RemovedByUpdate => ("A game update switched the loader off, so code mods won't run. ", "Switch it back on.", () => Shell.SwitchLoaderOn()),
             LoaderState.NotInstalled => ("The loader isn't in the game yet, so code mods won't run. ", "Install it into the game.", () => Shell.SwitchLoaderOn()),
+            LoaderState.NoGame when Shell.Searching => ("Looking for Rocket Foundry on this computer… ", "Or choose its folder in Settings.", () => Shell.Window?.ShowSettings()),
             _ => ("Rocket Foundry wasn't found on this computer. ", "Choose its folder in Settings.", () => Shell.Window?.ShowSettings()),
         };
 

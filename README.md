@@ -7,8 +7,8 @@ own mods live side by side, and one package can carry both.
 
 ## For players
 
-1. Unzip Pawns Mod Loader anywhere (next to the game is easiest; it finds the game by itself).
-2. Run `PawnsModLoader.exe` and choose **Install it into the game** on the Home page. The game's original file is backed up first.
+1. Unzip all of Pawns Mod Loader anywhere. Nothing else has to be installed.
+2. Run `PawnsModLoader.exe`. It looks for the game by itself; if it can't find it, choose the folder in **Settings**. Then choose **Install it into the game** on the Home page. The game's original file is backed up first.
 3. Drop `.spacemod` files on the window, or use **Add mod file**. Mods with code ask for your OK before they run.
 
 The manager window:
@@ -25,7 +25,16 @@ The manager window:
 
 If a game update switches the loader off, the manager notices and offers to switch it back on.
 
-Code mods can do anything the game can do on your computer. Only allow code from people you trust.
+Code mods can do anything the game can do on your computer. Only allow code from people you trust. Before you allow a mod,
+the manager looks through its code without running it and lists what stands out, such as starting programs or using the
+internet. That is a help, not a promise that a mod is safe.
+
+If the game crashes while it starts, the next start leaves all code mods out (safe mode), so you can always get back in.
+The manager says which mod was loading and can switch it off.
+
+While the loader is on, the game's usage statistics and crash reports are not sent, so trouble caused by mods doesn't
+reach the game's developers. If a modded game crashes, tell the mod's maker. Your choices in the game's settings aren't
+changed, and count again when you switch the loader off.
 
 ## For modders
 
@@ -45,6 +54,9 @@ dotnet build -c Release
 ```
 
 `src/Pawns.Manager/bin/Release/net9.0-windows/` then holds `PawnsModLoader.exe` with the loader in `loader/`.
+
+`dev/make-release.ps1` makes the zip for players in `dist/`: one program that brings .NET along, the loader and the
+licenses.
 
 ## Layout
 

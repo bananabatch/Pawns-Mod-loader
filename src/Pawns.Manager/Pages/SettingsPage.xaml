@@ -74,6 +74,8 @@
                     <TextBlock Style="{StaticResource Body}" Margin="0,6,0,14">
                         <Run x:Name="LoaderWord" /> <Run x:Name="LoaderInfo" />
                     </TextBlock>
+                    <TextBlock Style="{StaticResource Body}" Margin="0,-6,0,14"
+                               Text="While it is on, the game's usage statistics and crash reports aren't sent, so trouble caused by mods doesn't end up with the game's developers. Your own choices in the game's settings come back when you switch the loader off." />
                     <StackPanel Orientation="Horizontal">
                         <Button x:Name="LoaderOnButton" Style="{StaticResource PrimaryButton}" Click="OnLoaderOn" Margin="0,0,10,0" />
                         <Button x:Name="LoaderOffButton" Style="{StaticResource GhostButton}" Click="OnLoaderOff" Content="Un-inject (keep installed)"

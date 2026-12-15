@@ -63,6 +63,10 @@ public partial class ModsPage : UserControl
         bool codeMods = items.Any(i => i.HasCode);
         switch (Shell.Loader)
         {
+            case LoaderState.NoGame when Shell.Searching:
+                Show(Tone.Neutral, "Looking for Rocket Foundry…",
+                    "This takes a few seconds. You can also choose the game's folder yourself.", "Choose folder", () => Shell.Window?.ShowSettings());
+                return;
             case LoaderState.NoGame:
                 Show(Tone.Bad, "Rocket Foundry wasn't found",
                     "Choose the game's folder (the one with RocketFoundry.exe) to manage the loader.", "Choose folder", () => Shell.Window?.ShowSettings());
@@ -84,6 +88,7 @@ public partial class ModsPage : UserControl
                     "The game is running unmodified. Your code mods won't run until you switch it back on.", "Switch on", () => Shell.SwitchLoaderOn());
                 return;
         }
+        if (codeMods && Shell.Loader == LoaderState.On && ShowCrash()) return;
         if (problems.Count > 0)
         {
             Show(Tone.Warn, "Some mods could not be read",
@@ -91,6 +96,31 @@ public partial class ModsPage : UserControl
             return;
         }
         Banner.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>The last start crashed, or this one is the safe start after a crash.</summary>
+    bool ShowCrash()
+    {
+        var game = Shell.Game!;
+        bool crashed = game.CrashedWhileStarting;
+        var status = game.ReadStatus();
+        bool safe = !crashed && status is { SafeMode: true } && game.IsLive(status);
+        if (!crashed && !safe) return false;
+
+        string? id = crashed ? game.CrashedIn : status!.SafeModeMod;
+        ModItem? culprit = items.FirstOrDefault(i => i.Id == id && i.Enabled);
+        string title = culprit == null ? "The game crashed while starting" : $"The game crashed while loading {culprit.Name}";
+        string text = crashed
+            ? "The next start leaves code mods out, so you can get into the game. After that they run again."
+            : "This start left code mods out. They run again the next time the game starts.";
+        Show(Tone.Warn, title,
+            text + (culprit == null ? " Switch off the mod you added last if it keeps happening." : $" Switch {culprit.Name} off if it keeps happening."),
+            culprit == null ? null : "Switch it off", culprit == null ? null : () =>
+            {
+                game.ForgetCrash();   // the cause is off, so the others can run
+                Shell.SetEnabled(culprit, false);
+            });
+        return true;
     }
 
     void Show(Tone tone, string title, string text, string? button, Action? action)

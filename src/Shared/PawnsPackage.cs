@@ -40,6 +40,8 @@ public sealed class PawnsPackage
     public IReadOnlyList<string> Assemblies { get; init; } = Array.Empty<string>();
     public string? IconPath { get; init; }
     public string MinLoaderVersion { get; init; } = "0.0.0";
+    /// <summary>The Rocket Foundry version the mod was made with, if its author says.</summary>
+    public string? GameVersion { get; init; }
 
     public string CodeDirectory => Path.Combine(Directory, CodeFolder);
 
@@ -104,6 +106,7 @@ public sealed class PawnsPackage
             Assemblies = assemblies,
             IconPath = icon,
             MinLoaderVersion = Str(pawns, "minLoaderVersion") ?? "0.0.0",
+            GameVersion = Str(pawns, "gameVersion"),
         };
     }
 

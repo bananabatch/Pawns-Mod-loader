@@ -13,6 +13,7 @@ namespace Pawns.Shared;
 /// data_RocketFoundry_*/PawnsModLoader/ folder:
 ///   settings.json   written by the manager: which code mods are approved (by code hash) or switched off, theme
 ///   status.json     written by the loader each launch: which code mods loaded or failed, and why
+///   starting.json   there only while the game starts; left behind by a crash (see StartGuard in the loader)
 ///   commands/*.cmd  dropped by the manager, picked up by the running game (e.g. open-mod-creator)
 /// </summary>
 public static class LoaderFiles
@@ -21,6 +22,7 @@ public static class LoaderFiles
 
     public static string Settings(string loaderDir) => Path.Combine(loaderDir, "settings.json");
     public static string Status(string loaderDir) => Path.Combine(loaderDir, "status.json");
+    public static string Starting(string loaderDir) => Path.Combine(loaderDir, "starting.json");
     public static string Commands(string loaderDir) => Path.Combine(loaderDir, "commands");
 
     public static JsonObject ReadJson(string path)

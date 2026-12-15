@@ -6,8 +6,10 @@ using System.Linq;
 using Godot;
 using HarmonyLib;
 using Pawns.Shared;
+using RocketFoundry.Core.Rocket.Parts;
 using RocketFoundry.Engine;
 using RocketFoundry.Mods;
+using RocketFoundry.Persistence;
 using RocketFoundry.UI;
 
 namespace Pawns.Loader;
@@ -21,7 +23,42 @@ static class GamePatches
         Patch(harmony, AccessTools.Method(typeof(ModStore), "InstallLocked"), prefix: nameof(InstallLockedPrefix), postfix: nameof(InstallLockedPostfix));
         Patch(harmony, AccessTools.Method(typeof(Bootstrap), nameof(Bootstrap._Ready)), postfix: nameof(BootstrapReadyPostfix));
         Patch(harmony, AccessTools.Method(typeof(MainMenu), nameof(MainMenu._Ready)), postfix: nameof(MainMenuReadyPostfix));
+        Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.CrashReporting"), "OnCleanQuit"), postfix: nameof(CleanQuitPostfix));
+        Patch(harmony, AccessTools.Method(typeof(SavegameStore), nameof(SavegameStore.LoadProgramLaunch)), postfix: nameof(LoadLaunchPostfix));
     }
+
+    /// <summary>
+    /// Going back into a flight also loads the world as it was at launch, for "revert to launch". That copy names the
+    /// mod versions of back then, and loading it switches the whole game to them: after a mod update the world would
+    /// run with the old parts, and new parts would be missing. So the copy is moved to the mods the world uses now.
+    /// </summary>
+    static void LoadLaunchPostfix(Savegame current, ref ProgramLaunchCheckpoint? __result)
+    {
+        if (__result == null) return;
+        try
+        {
+            if (__result.Before.RequiredMods.SequenceEqual(current.RequiredMods)
+                && __result.Launched.RequiredMods.SequenceEqual(current.RequiredMods)) return;
+
+            bool usable = __result.Before.Vessels.Concat(__result.Launched.Vessels)
+                .All(vessel => vessel.Blueprint.Parts.All(part => PartCatalog.Resolve(part) != null));
+            __result = usable
+                ? new ProgramLaunchCheckpoint(
+                    __result.Before with { RequiredMods = current.RequiredMods },
+                    __result.Launched with { RequiredMods = current.RequiredMods })
+                : null;
+            Log.Info(usable
+                ? "This world's mods changed since the last launch; its launch copy now uses them too"
+                : "This world's mods changed since the last launch and its launch copy needs parts that are gone, so it can't go back to the launch");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Could not check the world's launch copy: " + e.Message);
+        }
+    }
+
+    /// <summary>Closing the game while it is still starting isn't a crash.</summary>
+    static void CleanQuitPostfix() => StartGuard.Finished();
 
     static void Patch(Harmony harmony, System.Reflection.MethodBase? target, string? prefix = null, string? postfix = null)
     {
@@ -169,6 +206,8 @@ static class GamePatches
     static void MainMenuReadyPostfix(MainMenu __instance)
     {
         EnsureGameReady(__instance);
+        // A few seconds on the menu, so a mod that crashes the first frames still counts as a failed start.
+        __instance.GetTree().CreateTimer(4.0).Timeout += StartGuard.Finished;
         try
         {
             var loaded = ModHost.Entries.Where(e => e.State == "loaded").Select(e => e.Package.Name).ToList();
@@ -177,6 +216,11 @@ static class GamePatches
 
             string text = $"Pawns Mod Loader {Entry.Version}  ·  {loaded.Count} code mod{(loaded.Count == 1 ? "" : "s")} loaded";
             if (loaded.Count > 0) text += ": " + string.Join(", ", loaded.Take(4)) + (loaded.Count > 4 ? $" +{loaded.Count - 4}" : "");
+            if (StartGuard.SafeMode)
+            {
+                string? name = ModHost.Entries.FirstOrDefault(e => e.Package.Id == StartGuard.Blamed)?.Package.Name ?? StartGuard.Blamed;
+                text = $"Pawns Mod Loader {Entry.Version}  ·  Safe mode: the last start crashed{(name == null ? "" : $" while {name} was loading")}, so code mods are off this time";
+            }
             if (waiting > 0) text += $"  ·  {waiting} waiting for approval";
             if (failed > 0) text += $"  ·  {failed} failed (see the manager)";
 

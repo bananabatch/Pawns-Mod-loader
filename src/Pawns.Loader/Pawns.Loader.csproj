@@ -6,7 +6,8 @@
     <RootNamespace>Pawns.Loader</RootNamespace>
     <Version>0.1.0</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <!-- IL3000: the manager is published as one file, the loader never is: it is loaded from its own folder in the game. -->
+    <NoWarn>$(NoWarn);CS1591;IL3000</NoWarn>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 

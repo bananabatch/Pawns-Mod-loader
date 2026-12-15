@@ -51,6 +51,7 @@ public sealed class ModItem
         LoaderSettings? settings = null;
         LoaderStatus? status = null;
         bool loaderOn = false, live = false;
+        string? gameVersion = game?.Version;
         if (game != null)
         {
             settings = LoaderSettings.Load(game.Injector.LoaderDir);
@@ -94,6 +95,7 @@ public sealed class ModItem
                 switch (liveState.State)
                 {
                     case "loaded": (text, detail, tone) = ("Running", "Running in the open game.", Tone.Good); break;
+                    case "safe-mode": (text, detail, tone) = ("Left out", "The start before this one crashed, so code mods were left out. They run again the next time the game starts.", Tone.Warn); break;
                     case "failed": (text, detail, tone) = ("Failed", "", Tone.Bad); error = liveState.Error; break;
                     default: (text, detail, tone) = ("Restart to run", "Runs the next time the game starts.", Tone.Neutral); break;
                 }
@@ -101,6 +103,12 @@ public sealed class ModItem
             else
             {
                 (text, detail, tone) = ("Ready", "Runs when the game starts.", Tone.Good);
+            }
+            if (p.HasCode && !disabled && error == null && GameVersion.Differs(p.GameVersion, gameVersion))
+            {
+                text = $"{text}, made for {p.GameVersion}";
+                detail += $" It was made for Rocket Foundry {p.GameVersion} and you have {gameVersion}, so it may not work right.";
+                if (tone == Tone.Good) tone = Tone.Warn;
             }
 
             items.Add(new ModItem

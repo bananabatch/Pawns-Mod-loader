@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -31,8 +32,29 @@ public static class Shell
     public static void Init()
     {
         Settings = ManagerSettings.Load();
-        string? dir = Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? Pawns.Manager.Services.Game.Detect();
+        string? dir = Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? GameFinder.Nearby();
         if (dir != null) SetGame(dir);
+    }
+
+    /// <summary>True while the computer is being searched for the game.</summary>
+    public static bool Searching { get; private set; }
+
+    /// <summary>Looks through the usual folders for the game, without holding up the window.</summary>
+    public static async Task SearchForGame()
+    {
+        if (Game != null || Searching) return;
+        Searching = true;
+        NotifyChanged();
+        string? dir = null;
+        try { dir = await Task.Run(() => GameFinder.Everywhere(TimeSpan.FromSeconds(20))); }
+        catch { }   // not finding it is fine: the window says how to choose the folder
+        Searching = false;
+        if (dir != null && Game == null)
+        {
+            SetGame(dir);
+            Toast("Found Rocket Foundry in " + dir);
+        }
+        NotifyChanged();
     }
 
     public static void SetGame(string dir)
@@ -81,7 +103,7 @@ public static class Shell
         try
         {
             if (!File.Exists(Path.Combine(BundledLoaderDir, Injector.LoaderDll)))
-                throw new FileNotFoundException("The loader files are missing from the manager's loader folder. Download Pawns Mod Loader again.");
+                throw new FileNotFoundException("The loader folder that belongs next to PawnsModLoader.exe isn't there. If you opened the program from inside the zip, unzip all of it first.");
             Game!.Injector.Inject(BundledLoaderDir);
             Settings.WantLoaderOn = true;
             Settings.Save();
@@ -183,15 +205,8 @@ public static class Shell
     public static void Approve(PawnsPackage package)
     {
         if (!RequireGame()) return;
-        int files = Directory.Exists(package.CodeDirectory) ? Directory.GetFiles(package.CodeDirectory, "*", SearchOption.AllDirectories).Length : 0;
         string hash = package.CodeHash();
-        if (!Dialog.Confirm($"Allow code from {package.Name}?",
-                $"{package.Name} {package.Version}" + (string.IsNullOrWhiteSpace(package.Author) ? "" : $" by {package.Author}") + $" contains code ({files} file{(files == 1 ? "" : "s")}).\n\n"
-                + "Code mods can do anything the game can do on your computer, including reading and changing your files. "
-                + "Only allow mods from people you trust.\n\n"
-                + $"Code fingerprint: {hash[..16]}\nIf the code changes, you will be asked again.",
-                "Allow code"))
-            return;
+        if (!Dialog.Confirm($"Allow code from {package.Name}?", ApprovalText(package, hash), "Allow code")) return;
 
         var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
         settings.Approve(package.Id, hash);
@@ -200,6 +215,32 @@ public static class Shell
         settings.Save(Game.Injector.LoaderDir);
         Toast(Game.IsRunning ? $"{package.Name} is allowed. Restart the game to run it." : $"{package.Name} is allowed.");
         NotifyChanged();
+    }
+
+    /// <summary>What the player reads before allowing a mod's code: who made it, that nobody checked it, what it can do.</summary>
+    public static string ApprovalText(PawnsPackage package, string hash)
+    {
+        var text = new System.Text.StringBuilder();
+        text.Append($"{package.Name} {package.Version}").Append(string.IsNullOrWhiteSpace(package.Author) ? "" : $" by {package.Author}").Append(" contains code. ");
+        text.Append("It didn't come from the marketplace, so nobody has checked it. Code mods have the same access to your computer as any program you run, so only allow it if you trust the person who made it.\n\n");
+
+        List<CodeScan.Finding> findings;
+        try { findings = CodeScan.Folder(package.CodeDirectory); }
+        catch (Exception e) { findings = new() { new($"do anything: its code could not be looked into ({e.Message})", true) }; }
+        if (findings.Any(f => f.Unusual))
+        {
+            text.Append("A quick look through the code found that this mod can:\n");
+            foreach (var f in findings) text.Append("  •  ").Append(f.Text).Append('\n');
+            text.Append("That can be fine, but ask its maker why if it isn't obvious.\n\n");
+        }
+        else
+        {
+            text.Append("A quick look through the code found nothing unusual").Append(findings.Count > 0 ? $" (it can {findings[0].Text})" : "").Append(". That is not a promise that it is safe.\n\n");
+        }
+
+        if (GameVersion.Differs(package.GameVersion, Game?.Version))
+            text.Append($"It was made for Rocket Foundry {package.GameVersion} and you have {Game!.Version}, so it may not work.\n\n");
+        return text.Append($"Code fingerprint: {hash[..16]}\nIf the code changes, you will be asked again.").ToString();
     }
 
     public static void SetEnabled(ModItem item, bool on)

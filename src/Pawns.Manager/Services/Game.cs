@@ -42,13 +42,8 @@ public sealed class Game
         }
     }
 
-    /// <summary>Looks beside the manager and in its parent folders, the usual place to unzip it.</summary>
-    public static string? Detect()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            if (Validate(dir.FullName) is { } found) return found;
-        return null;
-    }
+    /// <summary>The installed game's version, such as 0.8.16, or null if it can't be read.</summary>
+    public string? Version => GameVersion.Read(GameDir);
 
     /// <summary>Game processes started from this game folder.</summary>
     public List<Process> Processes()
@@ -106,7 +101,20 @@ public sealed class Game
                 }
             }
         }
+        // Killed while it was starting: not a crash, so the next start shouldn't go into safe mode.
+        if (killed > 0) ForgetCrash();
         return killed;
+    }
+
+    /// <summary>The last start never reached the main menu, so the next one will be in safe mode.</summary>
+    public bool CrashedWhileStarting => File.Exists(LoaderFiles.Starting(Injector.LoaderDir)) && !IsRunning;
+
+    /// <summary>The id of the mod that was loading when it crashed, if one was.</summary>
+    public string? CrashedIn => LoaderFiles.ReadJson(LoaderFiles.Starting(Injector.LoaderDir))["mod"]?.GetValue<string>();
+
+    public void ForgetCrash()
+    {
+        try { File.Delete(LoaderFiles.Starting(Injector.LoaderDir)); } catch { }
     }
 
     /// <summary>What the running loader last wrote about itself, or null if it has not run.</summary>
@@ -119,6 +127,8 @@ public sealed class Game
             ProcessId = json["processId"] is JsonValue p && p.TryGetValue<int>(out var pid) ? pid : 0,
             GameReady = json["gameReady"] is JsonValue r && r.TryGetValue<bool>(out var ready) && ready,
             LoaderVersion = json["loaderVersion"]?.GetValue<string>() ?? "",
+            SafeMode = json["safeMode"] is JsonValue s && s.TryGetValue<bool>(out var safe) && safe,
+            SafeModeMod = json["safeModeMod"]?.GetValue<string>(),
         };
         if (json["mods"] is JsonArray mods)
         {
@@ -171,5 +181,9 @@ public sealed class LoaderStatus
     public int ProcessId { get; init; }
     public bool GameReady { get; init; }
     public string LoaderVersion { get; init; } = "";
+    /// <summary>That start left code mods out, because the one before it crashed.</summary>
+    public bool SafeMode { get; init; }
+    /// <summary>The id of the mod that was loading when it crashed, if one was.</summary>
+    public string? SafeModeMod { get; init; }
     public Dictionary<string, (string State, string? Error)> Mods { get; } = new(StringComparer.Ordinal);
 }

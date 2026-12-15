@@ -9,6 +9,8 @@
         </TextBlock>
         <TextBlock Style="{StaticResource Reading}"
                    Text="Mods with code run with full access to your computer, so only allow code from people you trust. The manager asks before a mod's code runs for the first time, and again whenever that code changes." />
+        <TextBlock Style="{StaticResource Reading}"
+                   Text="While the loader is on, the game doesn't send usage statistics or crash reports. If a modded game crashes, tell the mod's maker, not the game's developers." />
         <TextBlock Style="{StaticResource Reading}">
             To take the loader out of the game, go to <Hyperlink Click="OnSettings">Settings</Hyperlink>.
         </TextBlock>
