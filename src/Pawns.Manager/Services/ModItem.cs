@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Pawns.Shared;
 
 namespace Pawns.Manager.Services;
 
 public enum Tone { Neutral, Good, Warn, Bad }
 
-/// <summary>One installed mod as shown on the Home page.</summary>
-public sealed class ModItem
+/// <summary>One installed mod as shown on the Mods page.</summary>
+public sealed partial class ModItem
 {
     public required PawnsPackage Package { get; init; }
     public string Id => Package.Id;
@@ -24,10 +21,7 @@ public sealed class ModItem
     public bool HasCode => Package.HasCode;
     public string KindLabel => HasCode ? "Code mod" : "Game mod";
 
-    public ImageSource? Icon { get; init; }
-    public string Initials { get; init; } = "";
-    public Brush PlaceholderBrush { get; init; } = Brushes.Gray;
-    public bool HasIcon => Icon != null;
+    public string Initials => MakeInitials(Name);
 
     public string Status { get; init; } = "";
     public string StatusDetail { get; init; } = "";
@@ -122,9 +116,6 @@ public sealed class ModItem
             items.Add(new ModItem
             {
                 Package = p,
-                Icon = LoadIcon(p.IconPath),
-                Initials = MakeInitials(p.Name),
-                PlaceholderBrush = Placeholder(p.Id),
                 Status = text,
                 StatusDetail = detail,
                 Tone = tone,
@@ -138,26 +129,6 @@ public sealed class ModItem
         return items;
     }
 
-    public static ImageSource? LoadIcon(string? path)
-    {
-        if (path == null || !File.Exists(path)) return null;
-        try
-        {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad; // do not keep the file open (the mod may be uninstalled)
-            image.DecodePixelWidth = 128;
-            image.UriSource = new Uri(path);
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     public static string MakeInitials(string name)
     {
         var words = name.Split(new[] { ' ', '-', '_', '.' }, StringSplitOptions.RemoveEmptyEntries);
@@ -168,29 +139,5 @@ public sealed class ModItem
             _ => $"{words[0][0]}{words[1][0]}",
         };
         return s.ToUpperInvariant();
-    }
-
-    public static Brush Placeholder(string seed)
-    {
-        // A stable muted colour per mod, so placeholders are easy to tell apart.
-        uint h = 2166136261;
-        foreach (char c in seed) h = (h ^ c) * 16777619;
-        double hue = h % 360;
-        var c1 = FromHsl(hue, 0.45, 0.32);
-        var c2 = FromHsl((hue + 40) % 360, 0.5, 0.22);
-        var brush = new LinearGradientBrush(c1, c2, 45);
-        brush.Freeze();
-        return brush;
-    }
-
-    static Color FromHsl(double h, double s, double l)
-    {
-        double c = (1 - Math.Abs(2 * l - 1)) * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = l - c / 2;
-        (double r, double g, double b) = h switch
-        {
-            < 60 => (c, x, 0d), < 120 => (x, c, 0d), < 180 => (0d, c, x),
-            < 240 => (0d, x, c), < 300 => (x, 0d, c), _ => (c, 0d, x),
-        };
-        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
     }
 }

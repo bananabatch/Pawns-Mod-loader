@@ -79,6 +79,14 @@ public static class Marketplace
         return JsonNode.Parse(await http.GetStringAsync(url)) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
     }
 
+    /// <summary>A mod's picture from the list, or null when it can't be had.</summary>
+    public static async Task<byte[]?> Picture(string? url)
+    {
+        if (url == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsAllowed(uri)) return null;
+        try { return await http.GetByteArrayAsync(uri); }
+        catch { return null; }   // the initials stay when it can't load
+    }
+
     static string Beside(Uri list, string address) => Uri.TryCreate(list, address, out var uri) ? uri.AbsoluteUri : address;
 
     /// <summary>Downloads a mod into a temporary file and checks its hash. The caller installs and deletes it.</summary>

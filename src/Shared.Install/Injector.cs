@@ -45,7 +45,9 @@ public sealed class Injector
     public bool IsHooked => IsPatched(Target);
     public bool HasLoaderFiles => File.Exists(Path.Combine(LoaderDir, LoaderDll));
 
-    public static bool IsGameRunning() => Process.GetProcessesByName("RocketFoundry").Length > 0;
+    /// <summary>Whether the game is open. The Linux manager replaces this, because a Flatpak can't see the game itself.</summary>
+    public static Func<bool> IsGameRunning { get; set; } =
+        () => Process.GetProcessesByName(OperatingSystem.IsLinux() ? "RocketFoundry.x86_64" : "RocketFoundry").Length > 0;
 
     public static string FindDataDir(string dir)
     {

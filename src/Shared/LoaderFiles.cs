@@ -26,6 +26,20 @@ public static class LoaderFiles
     public static string Starting(string loaderDir) => Path.Combine(loaderDir, "starting.json");
     public static string Commands(string loaderDir) => Path.Combine(loaderDir, "commands");
 
+    /// <summary>The game's user:// folder, worked out without Godot.</summary>
+    public static string GameUserData()
+    {
+        const string app = "Rocket Foundry";
+        static string Special(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", app);
+        if (OperatingSystem.IsMacOS())
+            return Path.Combine(Special(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Godot", "app_userdata", app);
+        // A Flatpak gets a data folder of its own; the game, outside it, uses the normal one.
+        string own = Environment.GetEnvironmentVariable(File.Exists("/.flatpak-info") ? "HOST_XDG_DATA_HOME" : "XDG_DATA_HOME") ?? "";
+        return Path.Combine(own.Length > 0 ? own : Path.Combine(Special(Environment.SpecialFolder.UserProfile), ".local", "share"), "godot", "app_userdata", app);
+    }
+
     public static JsonObject ReadJson(string path)
     {
         try { return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? new JsonObject() : new JsonObject(); }

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
@@ -13,7 +12,7 @@ public static class GameFinder
     /// <summary>The quick places: a running game, the manager's own folder and those around it.</summary>
     public static string? Nearby(string? managerDir = null)
     {
-        if (Running() is { } running) return running;
+        if (Game.RunningDir() is { } running) return running;
         var dir = new DirectoryInfo(managerDir ?? AppContext.BaseDirectory);
         // In the game's folder, or any folder above.
         for (var up = dir; up != null; up = up.Parent)
@@ -45,6 +44,14 @@ public static class GameFinder
         yield return (Special(Environment.SpecialFolder.DesktopDirectory), 3);
         yield return (Special(Environment.SpecialFolder.MyDocuments), 3);
         yield return (Path.Combine(home, "Games"), 3);
+        if (OperatingSystem.IsLinux())
+        {
+            yield return (Path.Combine(home, ".local", "share", "Steam", "steamapps", "common"), 1);
+            yield return (Path.Combine(home, ".config", "itch", "apps"), 3);
+            yield return (home, 3);
+            foreach (string disks in new[] { "/run/media", "/media", "/mnt" }) yield return (disks, 5);
+            yield break;
+        }
         yield return (Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "itch", "apps"), 3);
         yield return (Path.Combine(Special(Environment.SpecialFolder.LocalApplicationData), "Programs"), 2);
         yield return (Special(Environment.SpecialFolder.ProgramFiles), 2);
@@ -94,17 +101,4 @@ public static class GameFinder
 
     /// <summary>With several copies around, the one most recently put there.</summary>
     static string Newest(List<string> found) => found.OrderByDescending(d => Directory.GetCreationTimeUtc(d)).First();
-
-    static string? Running()
-    {
-        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Game.ExeName)))
-        {
-            using (p)
-            {
-                try { if (Game.Validate(Path.GetDirectoryName(p.MainModule?.FileName)) is { } dir) return dir; }
-                catch { }   // belongs to another account
-            }
-        }
-        return null;
-    }
 }

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using System.Windows;
 using Pawns.Install;
 using Pawns.Shared;
 
@@ -15,8 +12,9 @@ namespace Pawns.Manager.Services;
 
 public enum LoaderState { NoGame, NotInstalled, Off, On, RemovedByUpdate, Outdated }
 
-/// <summary>Shared state and the actions the pages run. Pages refresh when <see cref="Changed"/> fires.</summary>
-public static class Shell
+/// <summary>Shared state and the actions the pages run. Pages refresh when <see cref="Changed"/> fires.
+/// What differs per system is in Shell.Windows.cs and Shell.Linux.cs.</summary>
+public static partial class Shell
 {
     public static ManagerSettings Settings { get; private set; } = new();
     public static Game? Game { get; private set; }
@@ -200,7 +198,7 @@ public static class Shell
         try
         {
             if (!File.Exists(Path.Combine(BundledLoaderDir, Injector.LoaderDll)))
-                throw new FileNotFoundException("The loader folder that belongs next to PawnsModLoader.exe isn't there. If you opened the program from inside the zip, unzip all of it first.");
+                throw new FileNotFoundException(LoaderMissing);
             Game!.Injector.Inject(BundledLoaderDir);
             Settings.WantLoaderOn = true;
             Settings.Save();
@@ -262,8 +260,8 @@ public static class Shell
         }
         ManagerSettings.DeleteAll();
         Dialog.Info("Pawns Mod Loader is uninstalled",
-            "The game is back to how it was. You can delete this manager's folder now, or open it again any time to reinstall.");
-        Application.Current.Shutdown();
+            "The game is back to how it was. " + HowToDeleteManager);
+        Quit();
         return true;
     }
 
@@ -290,18 +288,6 @@ public static class Shell
         {
             Dialog.Info("Could not install " + Path.GetFileName(path), e.Message);
         }
-    }
-
-    public static void ChooseModFiles()
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Add a mod",
-            Filter = "Rocket Foundry mods (*.spacemod)|*.spacemod",
-            Multiselect = true,
-        };
-        if (dialog.ShowDialog(Window) != true) return;
-        foreach (string file in dialog.FileNames) InstallModFile(file);
     }
 
     public static void Approve(PawnsPackage package, bool fromMarketplace = false)
@@ -383,19 +369,6 @@ public static class Shell
         NotifyChanged();
     }
 
-    public static void OpenFolder(string path)
-    {
-        try
-        {
-            Directory.CreateDirectory(path);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
-        }
-        catch (Exception e)
-        {
-            Toast("Could not open the folder: " + e.Message);
-        }
-    }
-
     // ---- Game buttons --------------------------------------------------------------------------------
 
     public static void KillGame()
@@ -416,14 +389,18 @@ public static class Shell
         {
             if (Game!.IsRunning)
             {
-                FocusGame();
+                Game.Focus();
                 return;
             }
             using var process = Game.Launch();
             Toast(Loader is LoaderState.On or LoaderState.Outdated
                 ? "Starting Rocket Foundry…"
                 : "Starting Rocket Foundry without the loader, so code mods won't run.");
-            for (int i = 0; i < 40 && !Game.IsRunning; i++) await Task.Delay(250);
+            for (int i = 0; i < 40 && !Game.IsRunning; i++)
+            {
+                if (process.HasExited && process.ExitCode != 0) throw new InvalidOperationException("It closed again straight away.");
+                await Task.Delay(250);
+            }
         }
         catch (Exception e)
         {
@@ -447,12 +424,12 @@ public static class Shell
                 if (loaderOn && Game.IsLive(status) && status!.GameReady)
                 {
                     Game.SendCommand("open-mod-creator");
-                    FocusGame();
+                    Game.Focus();
                     Toast("Opening the mod creator in the game.");
                 }
                 else
                 {
-                    FocusGame();
+                    Game.Focus();
                     Toast("The game is open. Choose Mods on its main menu to reach the mod creator.");
                 }
                 return;
@@ -465,10 +442,10 @@ public static class Shell
                 return;
             }
             Toast("Starting the game and opening the mod creator…");
-            if (await Game.WaitForReady(process.Id, TimeSpan.FromSeconds(120)))
+            if (await Game.WaitForReady(TimeSpan.FromSeconds(120)))
             {
                 Game.SendCommand("open-mod-creator");
-                FocusGame();
+                Game.Focus();
             }
             else
             {
@@ -485,28 +462,12 @@ public static class Shell
         }
     }
 
-    static void FocusGame()
-    {
-        foreach (var p in Game!.Processes())
-        {
-            using (p)
-            {
-                if (p.MainWindowHandle == IntPtr.Zero) continue;
-                ShowWindow(p.MainWindowHandle, 9 /* SW_RESTORE */);
-                SetForegroundWindow(p.MainWindowHandle);
-            }
-        }
-    }
-
-    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
-    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
     // ---- Guards ---------------------------------------------------------------------------------------
 
     static bool RequireGame()
     {
         if (Game != null) return true;
-        Dialog.Info("Rocket Foundry not found", "Choose the game's folder in Settings first (the folder with RocketFoundry.exe in it).");
+        Dialog.Info("Rocket Foundry not found", "Choose the game's folder in Settings first (the folder with " + Pawns.Manager.Services.Game.ExeName + " in it).");
         return false;
     }
 

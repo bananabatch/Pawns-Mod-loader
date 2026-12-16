@@ -10,7 +10,7 @@ namespace Pawns.Loader;
 /// <summary>Called once by the hook the installer adds to RocketFoundry.Content.dll.</summary>
 public static class Entry
 {
-    public const string Version = "0.1.0";
+    public const string Version = "1.5.0";
 
     /// <summary>The game version this loader was last tested with. Others are fine too; a difference is only noted in the log.</summary>
     const string TestedGameVersion = "0.8.17";
@@ -51,7 +51,8 @@ public static class Entry
             if (GameContext == AssemblyLoadContext.Default)
                 Log.Warn("Loader is in the default load context; patches may not reach the game. Re-run the installer.");
 
-            GameDataRoot = ResolveUserDataRoot();
+            // Checked against Godot's own answer once the game is ready.
+            GameDataRoot = Pawns.Shared.LoaderFiles.GameUserData();
             Log.Info("Game user data: " + GameDataRoot);
 
             GameVersion = Pawns.Shared.GameVersion.Read(Path.GetFullPath(Path.Combine(LoaderDir, "..", "..")));
@@ -76,21 +77,5 @@ public static class Entry
         {
             ModHost.WriteStatus();
         }
-    }
-
-    /// <summary>
-    /// The game's user:// folder, worked out without Godot (Godot must not be called during boot).
-    /// Checked against Godot's own answer once the game is ready.
-    /// </summary>
-    static string ResolveUserDataRoot()
-    {
-        const string app = "Rocket Foundry";
-        if (OperatingSystem.IsWindows())
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", app);
-        if (OperatingSystem.IsMacOS())
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Godot", "app_userdata", app);
-        string xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME") is { Length: > 0 } x ? x
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        return Path.Combine(xdg, "godot", "app_userdata", app);
     }
 }

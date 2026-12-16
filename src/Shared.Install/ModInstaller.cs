@@ -20,8 +20,7 @@ public static class ModInstaller
     const long MaxTotalBytes = 256L * 1024 * 1024;
     const int MaxFiles = 4096;
 
-    public static string DefaultModsRoot =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", "Rocket Foundry", "mods");
+    public static string DefaultModsRoot => Path.Combine(LoaderFiles.GameUserData(), "mods");
 
     /// <summary>Install a .spacemod file. Returns the installed package.</summary>
     public static PawnsPackage InstallArchive(string archivePath, string modsRoot)
