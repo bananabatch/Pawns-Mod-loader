@@ -39,7 +39,7 @@ jobs:
           exit ${result:-0}
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[game]')
-        with: { name: game-test, path: results, if-no-files-found: ignore }
+        with: { name: game-test, retention-days: 2, path: results, if-no-files-found: ignore }
   app:
     needs: loader
     runs-on: ubuntu-24.04
@@ -53,7 +53,7 @@ jobs:
       - name: Build the Flatpak
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder appstream desktop-file-utils xvfb openbox xdotool imagemagick dbus-x11 libasound2t64 mesa-vulkan-drivers libxcursor1 libxinerama1 libxi6 libxrandr2 python3-gi gir1.2-gtk-4.0 > /dev/null
+          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder appstream desktop-file-utils xvfb openbox xdotool imagemagick dbus-x11 libasound2t64 mesa-vulkan-drivers libxcursor1 libxinerama1 libxi6 libxrandr2 xdg-desktop-portal-gtk python3-gi gir1.2-gtk-4.0 > /dev/null
           bash dev/linux/build-flatpak.sh
           desktop-file-validate packaging/flatpak/*.desktop
           appstreamcli validate --no-net packaging/flatpak/*.metainfo.xml || true
@@ -73,4 +73,4 @@ jobs:
           FLATPAK_ARGS=--env=ADW_DEBUG_COLOR_SCHEME=prefer-dark xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh dev/linux/steps-dark.txt pictures-dark
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures, path: "pictures*/", if-no-files-found: ignore }
+        with: { name: pictures, path: "pictures*/", retention-days: 2, if-no-files-found: ignore }
