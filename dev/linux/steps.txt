@@ -12,6 +12,10 @@ shot 03-after-install
 click 100 113
 wait 1
 shot 04-mods
+click 1130 163
+wait 1
+shot 04b-mod-menu
+key Escape
 click 1196 768
 wait 6
 shot 05-launching
@@ -49,3 +53,19 @@ shot 14-narrow-menu
 click 100 151
 wait 2
 shot 15-narrow-market
+click 30 28
+click 100 113
+wait 1
+shot 16-narrow-mods
+size 1280 800
+click 100 227
+wait 1
+click 1020 611
+wait 1
+shot 17-uninstall-question
+click 720 1
+key Tab
+key Return
+wait 2
+shot 18-uninstalled
+host ls ~/Games/*/data_*/ | grep -i pawns || echo "Nothing of the loader is left in the game."

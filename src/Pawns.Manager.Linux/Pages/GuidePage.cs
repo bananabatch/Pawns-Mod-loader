@@ -158,8 +158,17 @@ sealed class GuidePage : Page
             }
         }
         var frame = Frame.New(null);
-        frame.Child = grid;
+        frame.Child = Sideways(grid);
         return frame;
+    }
+
+    /// <summary>Scrolls sideways when the window is too narrow for it.</summary>
+    static ScrolledWindow Sideways(Widget content)
+    {
+        var sideways = ScrolledWindow.New();
+        sideways.VscrollbarPolicy = PolicyType.Never;
+        sideways.Child = content;
+        return sideways;
     }
 
     static Widget Code(string code)
@@ -169,9 +178,6 @@ sealed class GuidePage : Page
         text.Selectable = true;
         text.AddCssClass("monospace");
         text.AddCssClass("guide-code");
-        var sideways = ScrolledWindow.New();
-        sideways.VscrollbarPolicy = PolicyType.Never;
-        sideways.Child = text;
         var copy = Ui.IconButton("edit-copy-symbolic", "Copy", () =>
         {
             Gdk.Display.GetDefault()!.GetClipboard().SetText(code);
@@ -182,7 +188,7 @@ sealed class GuidePage : Page
         copy.Valign = Align.Start;
         copy.MarginTop = copy.MarginEnd = 4;
         var both = Overlay.New();
-        both.Child = sideways;
+        both.Child = Sideways(text);
         both.AddOverlay(copy);
         var frame = Frame.New(null);
         frame.AddCssClass("card");

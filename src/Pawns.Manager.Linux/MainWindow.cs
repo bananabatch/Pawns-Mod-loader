@@ -95,6 +95,7 @@ public sealed class MainWindow
 
         var main = Adw.ToolbarView.New();
         main.AddTopBar(header);
+        stack.Hhomogeneous = stack.Vhomogeneous = false;   // a wide page doesn't make the others wide
         toasts.Child = stack;   // messages appear above the buttons, not over them
         main.Content = toasts;
         main.AddBottomBar(buttons);

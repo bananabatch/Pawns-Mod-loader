@@ -24,6 +24,7 @@ static class GamePatches
         Patch(harmony, AccessTools.Method(typeof(Bootstrap), nameof(Bootstrap._Ready)), postfix: nameof(BootstrapReadyPostfix));
         Patch(harmony, AccessTools.Method(typeof(MainMenu), nameof(MainMenu._Ready)), postfix: nameof(MainMenuReadyPostfix));
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.CrashReporting"), "OnCleanQuit"), postfix: nameof(CleanQuitPostfix));
+        Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.DesktopRenderer"), "SwitchToOpenGL"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(typeof(SavegameStore), nameof(SavegameStore.LoadProgramLaunch)), postfix: nameof(LoadLaunchPostfix));
     }
 
@@ -57,7 +58,7 @@ static class GamePatches
         }
     }
 
-    /// <summary>Closing the game while it is still starting isn't a crash.</summary>
+    /// <summary>Closing the game while it is still starting isn't a crash, and neither is the game starting itself again with OpenGL.</summary>
     static void CleanQuitPostfix() => StartGuard.Finished();
 
     static void Patch(Harmony harmony, System.Reflection.MethodBase? target, string? prefix = null, string? postfix = null)
