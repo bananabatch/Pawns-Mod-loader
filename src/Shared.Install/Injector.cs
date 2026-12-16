@@ -215,6 +215,9 @@ public sealed class Injector
         // The rewritten file is plain IL: ReadyToRun precompiled code cannot be kept, so the runtime JITs it instead.
         module.Attributes &= ~ModuleAttributes.ILLibrary;
         module.Attributes |= ModuleAttributes.ILOnly;
+        // Precompiled files for Linux and macOS carry a processor mark of their own, and .NET refuses plain IL with that
+        // mark. This one means any processor.
+        if (module.Architecture != TargetArchitecture.AMD64) module.Architecture = TargetArchitecture.I386;
 
         // Never write straight over the game file: a failed write would leave it empty and the game would not start.
         string temp = outputPath + ".pawns-tmp";
