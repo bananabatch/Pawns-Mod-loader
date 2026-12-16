@@ -31,6 +31,11 @@ static class App
         Shell.Init();
         Ui.ApplyColours();
         Shell.Window = new MainWindow(app);
+        GLib.UnhandledException.SetHandler(e =>
+        {
+            Console.Error.WriteLine(e);
+            Ui.Later(() => Dialog.Info("Something went wrong", e.Message));
+        });
         _ = Shell.SearchForGame();
         _ = Shell.ReadNews();
     }

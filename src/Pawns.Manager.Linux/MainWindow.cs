@@ -52,7 +52,7 @@ public sealed class MainWindow
         window.Title = "Pawns Mod Loader";
         window.IconName = App.Id;
         window.SetDefaultSize(1060, 720);
-        window.SetSizeRequest(360, 320);
+        window.SetSizeRequest(430, 320);
 
         var css = CssProvider.New();
         css.LoadFromString(Style);
@@ -95,7 +95,8 @@ public sealed class MainWindow
 
         var main = Adw.ToolbarView.New();
         main.AddTopBar(header);
-        main.Content = stack;
+        toasts.Child = stack;   // messages appear above the buttons, not over them
+        main.Content = toasts;
         main.AddBottomBar(buttons);
         main.BottomBarStyle = Adw.ToolbarStyle.RaisedBorder;
         content = Adw.NavigationPage.New(main, "Home");
@@ -108,8 +109,7 @@ public sealed class MainWindow
         narrow.OnUnapply += (_, _) => split.Collapsed = false;
         window.AddBreakpoint(narrow);
 
-        toasts.Child = split;
-        window.Content = toasts;
+        window.Content = split;
 
         var drop = DropTarget.New(Gdk.FileList.GetGType(), Gdk.DragAction.Copy);
         drop.OnDrop += (_, e) => { Shell.Dropped(e.Value); return true; };
