@@ -26,6 +26,6 @@ while read -r what rest; do
     host) echo "\$ $rest"; bash -c "$rest" ;;
   esac
 done < "$steps"
-flatpak ps | grep -q PawnsModLoader && echo "The app is still open, as it should be." || echo "The app is gone!"
+flatpak ps | grep -q PawnsModLoader && echo "The app is open at the end." || echo "The app is closed at the end."
 flatpak kill io.github.bananabatch.PawnsModLoader
 cat "$out/app.txt"

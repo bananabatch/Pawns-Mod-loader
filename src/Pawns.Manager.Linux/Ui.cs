@@ -99,6 +99,7 @@ static class Ui
     {
         var label = Label.New(text);
         label.Wrap = true;
+        label.WrapMode = Pango.WrapMode.WordChar;   // so a long path doesn't set the width of the window
         label.Xalign = 0;
         foreach (string style in styles) label.AddCssClass(style);
         return label;
