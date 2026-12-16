@@ -15,12 +15,13 @@
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Compile Include="..\Shared.Install\*.cs" LinkBase="Shared.Install" />
-    <Compile Include="..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs" LinkBase="Services" />
+    <Compile Include="..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs" LinkBase="Services" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
   </ItemGroup>
 
   <!-- The Modding guide page: the guide itself, and the starter project it hands out. -->

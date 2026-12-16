@@ -272,12 +272,15 @@ public static partial class Shell
         if (!RequireGameClosed("install a mod")) return;
         try
         {
-            if (ModInstaller.IdOf(path) is { } id && Bans.TryGetValue(id, out string? reason))
+            string modsRoot = Game?.ModsRoot ?? ModInstaller.DefaultModsRoot;
+            var files = ModFile.Read(path, modsRoot, (name, sources) => SourceBuilder.Build(
+                Game ?? throw new InvalidOperationException("Source files are built with your game's files. Choose the game's folder in Settings first."), name, sources));
+            if (ModInstaller.IdOf(files) is { } id && Bans.TryGetValue(id, out string? reason))
             {
                 Dialog.Info("This mod is banned", $"{id} was banned from the marketplace{(reason.Length > 0 ? ": " + reason.TrimEnd('.') : "")}. It was not installed.");
                 return;
             }
-            var package = ModInstaller.InstallArchive(path, Game?.ModsRoot ?? ModInstaller.DefaultModsRoot);
+            var package = ModInstaller.InstallFiles(files, modsRoot);
             Toast($"Installed {package.Name} {package.Version}.");
             NotifyChanged();
             if (package.HasCode && Game != null

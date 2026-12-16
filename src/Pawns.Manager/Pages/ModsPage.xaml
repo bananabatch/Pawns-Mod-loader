@@ -62,7 +62,7 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Content="Mods folder" Style="{StaticResource GhostButton}" Click="OnOpenMods" Margin="0,0,8,0" ToolTip="Open the game's mods folder" />
                 <Button Content="Add mod file" Style="{StaticResource GhostButton}" Click="OnAdd" Margin="0,0,4,0"
-                        ToolTip="Install a .spacemod file (you can also drop it on this window)" />
+                        ToolTip="Install a .spacemod, .zip, .dll or .cs file (you can also drop it on this window)" />
                 <Button Content="&#xE72C;" AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Height="33" Click="OnRefresh" ToolTip="Refresh" />
             </StackPanel>
             <StackPanel Orientation="Horizontal">

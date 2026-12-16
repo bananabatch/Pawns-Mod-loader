@@ -18,7 +18,7 @@ static class App
             if (Shell.Window == null) Start(app);
             Shell.Window!.Present();
             foreach (string arg in e.CommandLine.GetArguments(out int _).Skip(1))
-                if (e.CommandLine.CreateFileForArg(arg).GetPath() is { } path && path.EndsWith(".spacemod", StringComparison.OrdinalIgnoreCase))
+                if (e.CommandLine.CreateFileForArg(arg).GetPath() is { } path && Pawns.Install.ModFile.CanAdd(path))
                     Ui.Later(() => Shell.InstallModFile(path));
             return 0;
         };

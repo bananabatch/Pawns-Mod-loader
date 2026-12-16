@@ -18,7 +18,7 @@ public static partial class Shell
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Add a mod",
-            Filter = "Rocket Foundry mods (*.spacemod)|*.spacemod",
+            Filter = "Mods (*.spacemod, *.zip, *.dll, *.cs)|*.spacemod;*.zip;*.dll;*.cs|All files (*.*)|*.*",
             Multiselect = true,
         };
         if (dialog.ShowDialog(Window) != true) return;

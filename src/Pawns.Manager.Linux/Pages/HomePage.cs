@@ -30,7 +30,7 @@ sealed class HomePage : Page
                 Ui.Text("This is where you add mods to Rocket Foundry, switch them on and off, and take them out again.", "dim-label")),
             newer,
             Ui.Group("", "", loaderRow, modsRow,
-                Ui.LinkRow("Add a mod", "Choose a .spacemod file, or drop it anywhere on this window", Shell.ChooseModFiles)),
+                Ui.LinkRow("Add a mod", "Choose its file, or drop it anywhere on this window", Shell.ChooseModFiles)),
             Ui.Group("Make your own", "",
                 Ui.LinkRow("Modding guide", "From the first build to sharing it, with a starter project", () => Shell.Window!.ShowGuide()),
                 Ui.LinkRow("The game's mod creator", "For parts and planets without code", () => _ = Shell.Window!.OpenModCreator()))), 620);

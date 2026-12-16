@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Gtk;
+using Pawns.Install;
 
 namespace Pawns.Manager.Services;
 
@@ -17,7 +18,7 @@ public static partial class Shell
     {
         var filter = FileFilter.New();
         filter.Name = "Rocket Foundry mods";
-        filter.AddPattern("*.spacemod");
+        foreach (string kind in new[] { "*.spacemod", "*.zip", "*.dll", "*.cs" }) filter.AddPattern(kind);
         var dialog = FileDialog.New();
         dialog.Title = "Add a mod";
         dialog.DefaultFilter = filter;
@@ -42,7 +43,7 @@ public static partial class Shell
         {
             string? path = Gio.FileHelper.NewFromPointer(Marshal.ReadIntPtr(link), false).GetPath();
             link = Marshal.ReadIntPtr(link, IntPtr.Size);
-            if (path != null && path.EndsWith(".spacemod", StringComparison.OrdinalIgnoreCase)) Ui.Later(() => InstallModFile(path));
+            if (path != null && ModFile.CanAdd(path)) Ui.Later(() => InstallModFile(path));
         }
     }
 

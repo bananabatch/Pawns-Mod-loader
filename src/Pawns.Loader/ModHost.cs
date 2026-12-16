@@ -105,7 +105,7 @@ static class ModHost
                     entry.Instances.Add(mod);
                 }
             }
-            if (entry.Instances.Count == 0) Log.Warn($"{p.Id}: no class implements IPawnsMod, so nothing runs");
+            if (entry.Instances.Count == 0) PatchOnly(entry, context);
 
             foreach (var mod in entry.Instances) mod.OnLoad(context);
             entry.State = "loaded";
@@ -115,6 +115,16 @@ static class ModHost
         {
             Fail(entry, (e is TargetInvocationException { InnerException: { } inner } ? inner : e).ToString());
         }
+    }
+
+    /// <summary>A mod that is only Harmony patches, with no class of its own to start.</summary>
+    static void PatchOnly(Entry entry, PawnsModContext context)
+    {
+        var withPatches = modAssemblies.Skip(modAssemblies.Count - entry.Package.Assemblies.Count)
+            .Where(a => SafeTypes(a).Any(t => t.IsDefined(typeof(HarmonyLib.HarmonyPatch), false))).ToList();
+        foreach (var assembly in withPatches) context.Harmony.PatchAll(assembly);
+        if (withPatches.Count > 0) Log.Info($"{entry.Package.Id}: applied its Harmony patches");
+        else Log.Warn($"{entry.Package.Id}: no class implements IPawnsMod, so nothing runs");
     }
 
     static volatile bool isGameReady;

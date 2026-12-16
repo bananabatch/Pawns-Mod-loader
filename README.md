@@ -13,7 +13,7 @@ the `PawnsModLoader-…-windows.zip` or `PawnsModLoader-…-linux.flatpak` file,
 1. Unzip all of Pawns Mod Loader anywhere. Nothing else has to be installed. Windows may warn that it
    doesn't know the program, because it isn't signed: choose **More info**, then **Run anyway**.
 2. Run `PawnsModLoader.exe`. It looks for the game by itself; if it can't find it, choose the folder in **Settings**. Then choose **Install it into the game** on the Home page. The game's original file is backed up first.
-3. Drop `.spacemod` files on the window, or use **Add mod file**. Mods with code ask for your OK before they run.
+3. Drop mod files (`.spacemod`, `.zip`, `.dll` or `.cs`) on the window, or use **Add mod file**. Mods with code ask for your OK before they run.
 
 ### Linux
 
@@ -28,7 +28,7 @@ You need the Linux version of the game and [Flatpak](https://flatpak.org/setup/)
    The first time, this also downloads the GNOME parts the app uses, from Flathub.
 2. Open **Pawns Mod Loader** from your apps. If it can't find the game by itself, choose the folder with
    `RocketFoundry.x86_64` in it in **Settings**. Then choose **Install** on the Home page.
-3. Drop `.spacemod` files on the window, or double-click them in your file manager.
+3. Drop mod files (`.spacemod`, `.zip`, `.dll` or `.cs`) on the window, or double-click them in your file manager.
 
 The app can use your files, because the game and its mods can be in any folder, and it can start programs outside the
 Flatpak, because that is how it starts and closes the game. So the Flatpak sandbox doesn't protect you from it, just as a normal

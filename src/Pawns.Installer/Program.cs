@@ -19,7 +19,7 @@ static class Program
             Console.WriteLine("  PawnsInstaller disable   <game folder>                         hook off, keep loader files");
             Console.WriteLine("  PawnsInstaller uninstall <game folder>                         hook off, delete loader files");
             Console.WriteLine("  PawnsInstaller status    <game folder>");
-            Console.WriteLine("  PawnsInstaller install-mod <file.spacemod> [mods folder]           install a mod package");
+            Console.WriteLine("  PawnsInstaller install-mod <mod file> [mods folder]               install a .spacemod, .zip or .dll");
             Console.WriteLine("  PawnsInstaller uninstall-mod <mod id> [mods folder]                remove a mod and all its versions");
             Console.WriteLine("  PawnsInstaller approve   <game folder> <mod id> [mods folder]      allow a code mod's current code to run");
             return 2;
@@ -64,7 +64,7 @@ static class Program
             if (args[0] == "install-mod")
             {
                 string modsRoot = args.Length > 2 ? args[2] : ModInstaller.DefaultModsRoot;
-                var package = ModInstaller.InstallArchive(args[1], modsRoot);
+                var package = ModInstaller.InstallFiles(ModFile.Read(args[1], modsRoot, null), modsRoot);
                 Console.WriteLine($"Installed {package.Id} {package.Version} into {modsRoot}");
                 if (package.HasCode) Console.WriteLine("It contains code: approve it in Pawns Mod Loader before it will run.");
                 return 0;

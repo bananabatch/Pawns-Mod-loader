@@ -186,6 +186,12 @@ images/<name>.png
 
 `mod.json` has to be at the top of the zip, not inside a folder. The starter project builds this for you.
 
+**Other files the manager takes (1.5.0 and newer):** a `.zip` with a mod or a project in it, a single `.dll`, or a single
+`.cs` file. It builds source files with the player's own game, so nobody needs the .NET SDK for that. A loose DLL or `.cs`
+file gets an id like `local.mymod` and has to have a class with `IPawnsMod`, or Harmony patches. This is handy for trying
+something out. To share a mod, make a `.spacemod`: only that has your name, version, icon and parts, and only that can go on
+the marketplace.
+
 ### mod.json
 
 ```json

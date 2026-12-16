@@ -55,7 +55,7 @@ sealed class ModsPage : Page
         var shown = items.Where(i => filter.Shows(i.HasCode)).ToList();
         empty.Visible = shown.Count == 0;
         empty.Title = items.Count == 0 ? "No mods yet" : "No mods of this kind";
-        empty.Description = items.Count == 0 ? "Drop a .spacemod file on this window, look in the marketplace, or make one in the game's mod creator." : "";
+        empty.Description = items.Count == 0 ? "Drop a mod file on this window, look in the marketplace, or make one in the game's mod creator." : "";
         if (shown.Count > 0) list.Append(Ui.Group("", "", shown.Select(Row).ToArray()));
     }
 

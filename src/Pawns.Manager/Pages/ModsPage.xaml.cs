@@ -53,7 +53,7 @@ public partial class ModsPage : UserControl
         Rows.ItemsSource = list;
         Empty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = items.Count == 0
-            ? "You don't have any mods yet. Drop a .spacemod file on this window, use Add mod file, or make one in the game's mod creator."
+            ? "You don't have any mods yet. Drop a mod file on this window, use Add mod file, or make one in the game's mod creator."
             : "You don't have any mods of this kind.";
     }
 

@@ -23,9 +23,9 @@ public partial class App : Application
         _ = Shell.SearchForGame();
         _ = Shell.ReadNews();
 
-        // Opening a .spacemod with the manager (or dropping it on the exe) installs it.
+        // Opening a mod file with the manager (or dropping it on the exe) installs it.
         foreach (string arg in e.Args)
-            if (arg.EndsWith(".spacemod", StringComparison.OrdinalIgnoreCase)) Shell.InstallModFile(arg);
+            if (Pawns.Install.ModFile.CanAdd(arg)) Shell.InstallModFile(arg);
     }
 
     void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)

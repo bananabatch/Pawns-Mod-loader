@@ -173,7 +173,7 @@ public partial class MainWindow : Window
     void OnDrop(object sender, DragEventArgs e)
     {
         if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
-        foreach (string f in files.Where(f => f.EndsWith(".spacemod", StringComparison.OrdinalIgnoreCase)))
+        foreach (string f in files.Where(Pawns.Install.ModFile.CanAdd))
             Shell.InstallModFile(f);
     }
 

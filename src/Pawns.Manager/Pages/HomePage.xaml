@@ -19,7 +19,7 @@
             </TextBlock>
 
             <TextBlock Style="{StaticResource Reading}">
-                Got a new mod? Drop its .spacemod file anywhere on this window, or <Hyperlink Click="OnAdd">choose the file</Hyperlink>.
+                Got a new mod? Drop the file anywhere on this window, or <Hyperlink Click="OnAdd">choose the file</Hyperlink>.
             </TextBlock>
 
             <TextBlock Style="{StaticResource Reading}">
