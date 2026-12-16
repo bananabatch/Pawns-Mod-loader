@@ -37,7 +37,7 @@ sealed class SettingsPage : Page
 
         game = Ui.Row("Rocket Foundry folder");
         game.SubtitleSelectable = true;
-        game.AddSuffix(Ui.Button("Change…", ChangeGame));
+        game.AddSuffix(Ui.Button("Changeâ€¦", ChangeGame));
         game.AddSuffix(Ui.IconButton("folder-open-symbolic", "Open the game's folder", () => { if (Shell.Game != null) Shell.OpenFolder(Shell.Game.GameDir); }));
         mods = Ui.Row("Mods folder");
         mods.SubtitleSelectable = true;
@@ -57,7 +57,7 @@ sealed class SettingsPage : Page
 
     public override void Refresh()
     {
-        game.Subtitle = Shell.Game?.GameDir ?? (Shell.Searching ? "Looking for it…" : $"Not found. Choose the folder with {Game.ExeName} in it.");
+        game.Subtitle = Shell.Game?.GameDir ?? (Shell.Searching ? "Looking for itâ€¦" : $"Not found. Choose the folder with {Game.ExeName} in it.");
         mods.Subtitle = Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot;
         var state = Shell.Loader;
         (loader.Title, loader.Subtitle, on.Label) = state switch

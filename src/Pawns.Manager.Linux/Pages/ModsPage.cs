@@ -100,10 +100,10 @@ sealed class ModsPage : Page
             entry.OnClicked += (_, _) => { popover.Popdown(); Ui.Later(action); };
             entries.Append(entry);
         }
-        if (item.HasCode) Entry(item.NeedsApproval ? "Review and allow code…" : "Review code permission…", () => Shell.Approve(item.Package));
-        if (item.HasError) Entry("Show error…", () => Dialog.Info($"{item.Name} failed to load", item.Error!));
+        if (item.HasCode) Entry(item.NeedsApproval ? "Review and allow codeâ€¦" : "Review code permissionâ€¦", () => Shell.Approve(item.Package));
+        if (item.HasError) Entry("Show errorâ€¦", () => Dialog.Info($"{item.Name} failed to load", item.Error!));
         Entry("Open folder", () => Shell.OpenFolder(item.Package.Directory));
-        Entry("Uninstall…", () => Shell.Uninstall(item));
+        Entry("Uninstallâ€¦", () => Shell.Uninstall(item));
         popover.Child = entries;
 
         var button = MenuButton.New();

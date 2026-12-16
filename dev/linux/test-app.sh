@@ -1,6 +1,6 @@
 #!/bin/bash
 # Clicks through the installed Flatpak on a pretend screen and takes a picture after each step.
-# Run it as: dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh <steps file> <folder for the pictures>
+# Run it as: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh <steps file> <folder for the pictures>
 # Steps, one on each line: "click X Y", "drag X Y X Y", "key KEY", "type TEXT",
 #   "front" (the app's window), "size W H", "wait SECONDS", "shot NAME", "host COMMAND".
 set -u

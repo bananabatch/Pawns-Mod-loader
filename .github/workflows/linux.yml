@@ -64,10 +64,13 @@ jobs:
           flatpak install --user -y --noninteractive dist/*.flatpak
           mkdir -p ~/Games && curl -sSfL https://api.rocketfoundry.net/download/linux | tar xz -C ~/Games
           chmod +x dev/linux/*.sh
-          # The example from this repository, as a file to open and to drag in.
-          (cd templates/StarterMod/package && zip -qr ~/test.spacemod .)
-          dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh dev/linux/steps.txt pictures
-          FLATPAK_ARGS=--env=ADW_DEBUG_COLOR_SCHEME=prefer-dark dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh dev/linux/steps-dark.txt pictures-dark
+          for name in opened dragged; do
+            echo "{\"id\":\"test.$name\",\"name\":\"The $name mod\",\"author\":\"Test\",\"version\":\"1.0.0\"}" > mod.json
+            zip -q ~/$name.spacemod mod.json
+          done
+          cat ~/.local/share/flatpak/exports/share/applications/*.desktop
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh dev/linux/steps.txt pictures
+          FLATPAK_ARGS=--env=ADW_DEBUG_COLOR_SCHEME=prefer-dark xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh dev/linux/steps-dark.txt pictures-dark
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: "pictures*/", if-no-files-found: ignore }

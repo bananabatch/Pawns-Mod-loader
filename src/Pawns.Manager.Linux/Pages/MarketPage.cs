@@ -15,7 +15,8 @@ sealed class MarketPage : Page
     readonly SearchEntry search = SearchEntry.New();
     readonly KindFilter filter;
     readonly Label source = Ui.Text("", "dim-label");
-    readonly Box tools = Box.New(Orientation.Horizontal, 12), list = Box.New(Orientation.Vertical, 0), failed;
+    readonly Adw.WrapBox tools = Adw.WrapBox.New();
+    readonly Box list = Box.New(Orientation.Vertical, 0), failed;
     readonly Adw.StatusPage failure = Adw.StatusPage.New();
     readonly Adw.EntryRow address = Adw.EntryRow.New();
     readonly Adw.Spinner spinner = Adw.Spinner.New();
@@ -31,6 +32,7 @@ sealed class MarketPage : Page
         search.PlaceholderText = "Search mods";
         search.Hexpand = true;
         search.OnSearchChanged += (_, _) => Fill();
+        tools.ChildSpacing = tools.LineSpacing = 12;
         tools.Append(filter.Widget);
         tools.Append(search);
 
