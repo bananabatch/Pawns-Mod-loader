@@ -34,7 +34,7 @@ jobs:
           for i,m in enumerate(x for x in json.load(sys.stdin)["mods"] if x.get("kind")=="code"):
               url=m["download"] if m["download"].startswith("https") else "https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/"+m["download"]
               urllib.request.urlretrieve(url, f"mods/{i}.spacemod")'
-          dev/linux/try-loader.sh "$RUNNER_TEMP/game" mods results; echo "result $?"
+          bash dev/linux/try-loader.sh "$RUNNER_TEMP/game" mods results; echo "result $?"
           tail -c 5000 results/game.txt
       - uses: actions/upload-artifact@v4
         if: contains(github.event.head_commit.message, '[game]')
