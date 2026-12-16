@@ -17,7 +17,7 @@ static class ModHost
     public sealed class Entry
     {
         public required PawnsPackage Package { get; init; }
-        public string State { get; set; } = "pending";   // loaded, failed, disabled, needs-approval, safe-mode, data-only
+        public string State { get; set; } = "pending";   // loaded, failed, disabled, banned, needs-approval, safe-mode, data-only
         public string? Error { get; set; }
         public PawnsModContext? Context { get; set; }
         public List<IPawnsMod> Instances { get; } = new();
@@ -33,6 +33,7 @@ static class ModHost
     public static void LoadAll(string modsRoot)
     {
         var settings = LoaderSettings.Load(Pawns.Loader.Entry.LoaderDir);
+        var bans = settings.Bans;
         var packages = PawnsPackage.ScanInstalled(modsRoot, scanProblems);
         foreach (var p in scanProblems) Log.Warn("Could not read mod " + p);
 
@@ -46,6 +47,12 @@ static class ModHost
             {
                 entry.State = "disabled";
                 Log.Info($"{package.Id} {package.Version}: switched off in the manager, not loaded");
+                continue;
+            }
+            if (bans.TryGetValue(package.Id, out string? reason))
+            {
+                entry.State = "banned";
+                Log.Warn($"{package.Id} {package.Version}: banned from the marketplace, not loaded{(reason.Length > 0 ? " (" + reason + ")" : "")}");
                 continue;
             }
             string hash = package.CodeHash();

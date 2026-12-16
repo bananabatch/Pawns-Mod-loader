@@ -11,7 +11,8 @@ namespace Pawns.Shared;
 /// <summary>
 /// Files the manager and the in-game loader use to talk to each other. All live in the game's
 /// data_RocketFoundry_*/PawnsModLoader/ folder:
-///   settings.json   written by the manager: which code mods are approved (by code hash) or switched off, theme
+///   settings.json   written by the manager: which code mods are approved (by code hash) or switched off,
+///                   which mods the marketplace banned, theme
 ///   status.json     written by the loader each launch: which code mods loaded or failed, and why
 ///   starting.json   there only while the game starts; left behind by a crash (see StartGuard in the loader)
 ///   commands/*.cmd  dropped by the manager, picked up by the running game (e.g. open-mod-creator)
@@ -64,6 +65,19 @@ public sealed class LoaderSettings
         var list = Disabled;
         foreach (var n in list.Where(n => n?.GetValue<string>() == modId).ToList()) list.Remove(n);
         if (disabled) list.Add(modId);
+    }
+
+    /// <summary>Mods the marketplace banned, by id, with the reason. The manager keeps this up to date.</summary>
+    public IReadOnlyDictionary<string, string> Bans
+    {
+        get
+        {
+            var bans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (json["banned"] is JsonObject listed)
+                foreach (var (id, reason) in listed) bans[id] = reason is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+            return bans;
+        }
+        set => json["banned"] = new JsonObject(value.OrderBy(b => b.Key, StringComparer.Ordinal).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)b.Value)));
     }
 
     public string Theme

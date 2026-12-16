@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json.Nodes;
 using Pawns.Shared;
 
@@ -28,6 +30,9 @@ public sealed class ManagerSettings
     /// <summary>Another mod list to use instead of the official marketplace. Normally empty.</summary>
     public string MarketplaceUrl { get; set; } = "";
 
+    /// <summary>The banned mods this player has and was already told about, by id.</summary>
+    public List<string> ToldBans { get; set; } = new();
+
     public static ManagerSettings Load()
     {
         var s = new ManagerSettings();
@@ -38,6 +43,7 @@ public sealed class ManagerSettings
         if (json["opacity"] is JsonValue o && o.TryGetValue<double>(out var op)) s.Opacity = Math.Clamp(op, 0.6, 1.0);
         if (json["wantLoaderOn"] is JsonValue w && w.TryGetValue<bool>(out var want)) s.WantLoaderOn = want;
         if (json["sidebarCollapsed"] is JsonValue c && c.TryGetValue<bool>(out var collapsed)) s.SidebarCollapsed = collapsed;
+        if (json["toldBans"] is JsonArray told) s.ToldBans = told.OfType<JsonValue>().Select(t => t.TryGetValue<string>(out var id) ? id : "").ToList();
         return s;
     }
 
@@ -54,6 +60,7 @@ public sealed class ManagerSettings
                 ["wantLoaderOn"] = WantLoaderOn,
                 ["marketplaceUrl"] = MarketplaceUrl,
                 ["sidebarCollapsed"] = SidebarCollapsed,
+                ["toldBans"] = new JsonArray(ToldBans.Select(id => (JsonNode?)id).ToArray()),
             });
         }
         catch

@@ -38,9 +38,10 @@ public sealed class ModItem
 
     public bool Enabled { get; init; }
     public bool NeedsApproval { get; init; }
-    public bool CanToggle => HasCode;
+    public bool Banned { get; init; }
+    public bool CanToggle => HasCode && !Banned;
     /// <summary>A game mod has nothing to say here, and one waiting for approval has a button instead.</summary>
-    public bool ShowStatus => HasCode && !NeedsApproval;
+    public bool ShowStatus => Banned || (HasCode && !NeedsApproval);
     public string CodeHash { get; init; } = "";
 
     /// <summary>Builds the list: every installed mod, with its state worked out from settings and the live game.</summary>
@@ -60,6 +61,7 @@ public sealed class ModItem
             live = game.IsLive(status);
         }
 
+        var bans = Shell.Bans;
         var items = new List<ModItem>();
         foreach (var p in packages.OrderBy(p => p.HasCode ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -72,7 +74,13 @@ public sealed class ModItem
             string text, detail;
             Tone tone;
             string? error = null;
-            if (!p.HasCode)
+            bool banned = bans.TryGetValue(p.Id, out string? reason);
+            if (banned)
+            {
+                (text, detail, tone) = ("Banned", Shell.BanText(p.Name, reason!, p.HasCode), Tone.Bad);
+                if (hasLive && liveState.State == "loaded") (text, detail) = ("Banned, stops on restart", detail + " It is still running in the open game.");
+            }
+            else if (!p.HasCode)
             {
                 (text, detail, tone) = ("Game mod", "Loaded by the game itself. Pick it for a Sandbox world to use it.", Tone.Neutral);
             }
@@ -104,7 +112,7 @@ public sealed class ModItem
             {
                 (text, detail, tone) = ("Ready", "Runs when the game starts.", Tone.Good);
             }
-            if (p.HasCode && !disabled && error == null && GameVersion.Differs(p.GameVersion, gameVersion))
+            if (p.HasCode && !disabled && !banned && error == null && GameVersion.Differs(p.GameVersion, gameVersion))
             {
                 text = $"{text}, made for {p.GameVersion}";
                 detail += $" It was made for Rocket Foundry {p.GameVersion} and you have {gameVersion}, so it may not work right.";
@@ -122,7 +130,8 @@ public sealed class ModItem
                 Tone = tone,
                 Error = error,
                 Enabled = !disabled,
-                NeedsApproval = p.HasCode && !approved && !disabled,
+                NeedsApproval = p.HasCode && !approved && !disabled && !banned,
+                Banned = banned,
                 CodeHash = hash,
             });
         }

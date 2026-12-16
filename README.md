@@ -39,8 +39,12 @@ While the loader is on, the game's usage statistics and crash reports are not se
 reach the game's developers. If a modded game crashes, tell the mod's maker. Your choices in the game's settings aren't
 changed, and count again when you switch the loader off.
 
-When it opens, the manager reads the marketplace list from GitHub to see whether a newer Pawns Mod Loader is out. It sends
-nothing about you, your game or your mods.
+When it opens, the manager reads the marketplace list from GitHub to see whether a newer Pawns Mod Loader is out and whether
+a mod was banned. It sends nothing about you, your game or your mods.
+
+A mod that turns out to be harmful can be banned from the marketplace. If you have it, the manager tells you why the next time
+you open it, and from then on the loader doesn't run that mod's code. Nothing is deleted: you decide whether to uninstall it. The ban list is public, in the
+[marketplace list](https://github.com/bananabatch/pawns-marketplace/blob/main/mods.json).
 
 ## For modders
 

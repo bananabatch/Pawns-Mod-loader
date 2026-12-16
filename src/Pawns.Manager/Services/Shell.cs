@@ -26,6 +26,7 @@ public static class Shell
     public static void NotifyChanged()
     {
         KeepChoices();
+        KeepBans();
         Changed?.Invoke();
     }
 
@@ -43,11 +44,57 @@ public static class Shell
     /// <summary>A newer version of this program and the page to get it from, once the marketplace has said so.</summary>
     public static (string Version, string Page)? NewerLoader { get; private set; }
 
-    public static async Task CheckForNewerLoader()
+    /// <summary>The banned mods as the marketplace lists them now, or null when it wasn't reached: then the last known ones count.</summary>
+    static Dictionary<string, string>? bans;
+
+    /// <summary>Asks the marketplace once for a newer loader and for banned mods.</summary>
+    public static async Task ReadNews()
     {
-        try { NewerLoader = await Marketplace.NewerLoader(); }
-        catch { }   // offline, or the marketplace is down: nothing to tell
-        if (NewerLoader != null) NotifyChanged();
+        try { (bans, NewerLoader) = await Marketplace.News(); }
+        catch { return; }   // offline, or the marketplace is down: nothing to tell
+        NotifyChanged();
+
+        var hit = PawnsPackage.ScanInstalled(Game?.ModsRoot ?? ModInstaller.DefaultModsRoot, new List<string>())
+            .Where(p => bans.ContainsKey(p.Id)).ToList();
+        var told = Settings.ToldBans;
+        Settings.ToldBans = hit.Select(p => p.Id).ToList();
+        if (!told.SequenceEqual(Settings.ToldBans)) Settings.Save();
+        hit.RemoveAll(p => told.Contains(p.Id));
+        if (hit.Count == 0) return;
+
+        string title = hit.Count == 1 ? $"{hit[0].Name} was banned" : $"{hit.Count} of your mods were banned";
+        string text = string.Join("\n\n", hit.Select(p => BanText(p.Name, bans[p.Id], p.HasCode))) + (hit.Count == 1 ? "\n\nYou can uninstall it on the Mods page." : "\n\nYou can uninstall them on the Mods page.");
+        if (Loader != LoaderState.Outdated || !hit.Any(p => p.HasCode)) Dialog.Info(title, text);
+        else if (Dialog.Confirm(title, text, "Update the loader")) SwitchLoaderOn();
+    }
+
+    /// <summary>Banned mods by id, with the reason.</summary>
+    public static IReadOnlyDictionary<string, string> Bans =>
+        bans ?? (Game != null ? LoaderSettings.Load(Game.Injector.LoaderDir).Bans : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
+
+    public static string BanText(string name, string reason, bool hasCode) =>
+        $"{name} was banned from the marketplace{(reason.Length > 0 ? ": " + reason.TrimEnd('.') : "")}. "
+        + (hasCode ? Loader == LoaderState.Outdated ? "Its code still runs until you update the loader." : "Its code won't run any more." : "It's a game mod, so the game itself still loads it.");
+
+    /// <summary>Writes the bans where the loader reads them, so they also count when the game is started without the manager.</summary>
+    static void KeepBans()
+    {
+        if (bans == null || Game == null || !Directory.Exists(Game.Injector.LoaderDir)) return;
+        // After a game update KeepChoices still has to put the allowed mods back; a new file here would be in its way.
+        if (!File.Exists(LoaderFiles.Settings(Game.Injector.LoaderDir)) && File.Exists(KeptChoices)) return;
+        try
+        {
+            var settings = LoaderSettings.Load(Game.Injector.LoaderDir);
+            var known = settings.Bans;
+            if (known.Count == bans.Count && bans.All(b => known.TryGetValue(b.Key, out var reason) && reason == b.Value)) return;
+            settings.Bans = bans;
+            settings.Save(Game.Injector.LoaderDir);
+            KeepChoices();
+        }
+        catch (Exception e)
+        {
+            Toast("Could not save the marketplace's list of banned mods: " + e.Message);
+        }
     }
 
     /// <summary>True while the computer is being searched for the game.</summary>
@@ -97,6 +144,8 @@ public static class Shell
         }
     }
 
+    static string KeptChoices => Path.Combine(ManagerSettings.Folder, "allowed.json");
+
     /// <summary>
     /// The allowed and switched-off mods are in the game's data folder, which a game update deletes. This keeps a copy
     /// beside the manager's settings and puts it back after an update, so nobody has to allow every mod again. Allowing
@@ -108,7 +157,7 @@ public static class Shell
         try
         {
             string live = LoaderFiles.Settings(Game.Injector.LoaderDir);
-            string kept = Path.Combine(ManagerSettings.Folder, "allowed.json");
+            string kept = KeptChoices;
             if (File.Exists(live))
             {
                 if (File.Exists(kept) && File.ReadAllBytes(kept).AsSpan().SequenceEqual(File.ReadAllBytes(live))) return;
@@ -225,6 +274,11 @@ public static class Shell
         if (!RequireGameClosed("install a mod")) return;
         try
         {
+            if (ModInstaller.IdOf(path) is { } id && Bans.TryGetValue(id, out string? reason))
+            {
+                Dialog.Info("This mod is banned", $"{id} was banned from the marketplace{(reason.Length > 0 ? ": " + reason.TrimEnd('.') : "")}. It was not installed.");
+                return;
+            }
             var package = ModInstaller.InstallArchive(path, Game?.ModsRoot ?? ModInstaller.DefaultModsRoot);
             Toast($"Installed {package.Name} {package.Version}.");
             NotifyChanged();
@@ -253,6 +307,11 @@ public static class Shell
     public static void Approve(PawnsPackage package, bool fromMarketplace = false)
     {
         if (!RequireGame()) return;
+        if (Bans.TryGetValue(package.Id, out string? reason))
+        {
+            Dialog.Info("This mod is banned", BanText(package.Name, reason, hasCode: true));
+            return;
+        }
         string hash = package.CodeHash();
         if (!Dialog.Confirm($"Allow code from {package.Name}?", ApprovalText(package, hash, fromMarketplace), "Allow code")) return;
 

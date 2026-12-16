@@ -30,6 +30,10 @@ public static class ModInstaller
         return InstallFiles(files, modsRoot);
     }
 
+    /// <summary>The id of the mod in a .spacemod file, or null.</summary>
+    public static string? IdOf(string archivePath) =>
+        ReadArchive(archivePath).TryGetValue("mod.json", out var bytes) && JsonNode.Parse(bytes) is JsonObject mod && mod["id"] is JsonValue id && id.TryGetValue<string>(out var text) ? text : null;
+
     public static Dictionary<string, byte[]> ReadArchive(string archivePath)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);

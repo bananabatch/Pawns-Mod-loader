@@ -13,9 +13,11 @@ namespace Pawns.Manager.Services;
 /// <summary>
 /// The marketplace reads a plain JSON list of free mods from an https address:
 /// { "loader": { "version", "page": "https://…" },
+///   "banned": [ { "id", "name", "reason" } ],
 ///   "mods": [ { "id", "name", "author", "version", "description", "kind": "code" | "game",
 ///               "download": "https://…/mod.spacemod", "sha256": "…", "icon": "https://…/icon.png" } ] }
-/// "download" and "icon" may also be paths beside the list. "loader" is the newest Pawns Mod Loader.
+/// "download" and "icon" may also be paths beside the list. "loader" is the newest Pawns Mod Loader
+/// and "banned" holds mods that were taken off; the manager and the loader only listen to those two on the official list.
 /// Every download is checked against its sha256 before it is installed, and code mods still need the user's OK.
 /// </summary>
 public static class Marketplace
@@ -51,12 +53,22 @@ public static class Marketplace
         return list;
     }
 
-    /// <summary>A newer Pawns Mod Loader than this one and where to get it, or null. Only the official list is asked.</summary>
-    public static async Task<(string Version, string Page)?> NewerLoader()
+    /// <summary>What the official list says to every manager: the banned mods (id and reason), and a newer loader if there is one.</summary>
+    public static async Task<(Dictionary<string, string> Bans, (string Version, string Page)? NewerLoader)> News()
     {
-        var loader = (await Read(Official))["loader"] as JsonObject;
+        var root = await Read(Official);
+        var bans = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ban in (root["banned"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+            if (S(ban, "id") is { } id) bans[id] = S(ban, "reason") ?? "";
+        return (bans, NewerLoader(root));
+    }
+
+    /// <summary>A newer Pawns Mod Loader than this one and where to get it, or null.</summary>
+    static (string Version, string Page)? NewerLoader(JsonObject root)
+    {
+        var loader = root["loader"] as JsonObject;
         if (loader == null || S(loader, "version") is not { } version || S(loader, "page") is not { } page) return null;
-        RequireHttps(page);
+        if (!Uri.TryCreate(page, UriKind.Absolute, out var address) || !IsAllowed(address)) return null;
         return System.Version.TryParse(version, out var newest) && System.Version.TryParse(Shell.Version, out var mine) && newest > mine
             ? (version, page) : null;
     }
