@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Gtk;
+using Pawns.Manager.Services;
+using Pawns.Shared;
+
+namespace Pawns.Manager.Pages;
+
+sealed class MarketPage : Page
+{
+    readonly SearchEntry search = SearchEntry.New();
+    readonly KindFilter filter;
+    readonly Label source = Ui.Text("", "dim-label");
+    readonly Box tools = Box.New(Orientation.Horizontal, 12), list = Box.New(Orientation.Vertical, 0), failed;
+    readonly Adw.StatusPage failure = Adw.StatusPage.New();
+    readonly Adw.EntryRow address = Adw.EntryRow.New();
+    readonly Adw.Spinner spinner = Adw.Spinner.New();
+    readonly Button reload;
+    readonly Dictionary<string, Gdk.Texture?> pictures = new();
+    List<Marketplace.Listing> listings = new();
+    bool loadedOnce;
+
+    public MarketPage()
+    {
+        reload = Ui.IconButton("view-refresh-symbolic", "Reload the list", () => _ = Load(Marketplace.Url));
+        filter = new KindFilter(Fill);
+        search.PlaceholderText = "Search mods";
+        search.Hexpand = true;
+        search.OnSearchChanged += (_, _) => Fill();
+        tools.Append(filter.Widget);
+        tools.Append(search);
+
+        address.Title = "Marketplace address (empty for the normal one)";
+        address.ShowApplyButton = true;
+        address.SetText(Shell.Settings.MarketplaceUrl);
+        address.OnApply += (_, _) => _ = Load(address.GetText().Trim() is { Length: > 0 } url ? url : Marketplace.Official);
+        failure.IconName = "network-offline-symbolic";
+        failed = Ui.Column(12, failure, Ui.Group("", "", address));
+        failed.Visible = false;
+        spinner.SetSizeRequest(48, 48);
+
+        Widget = Ui.Scroll(Ui.Column(18, tools, source, spinner, failed, list), 860);
+    }
+
+    public override Widget Widget { get; }
+    public override Widget[] HeaderButtons => new Widget[] { reload };
+
+    public override void Opened()
+    {
+        if (!loadedOnce) _ = Load(Marketplace.Url);
+        else Fill();
+        loadedOnce = true;
+    }
+
+    async Task Load(string url)
+    {
+        tools.Visible = source.Visible = failed.Visible = list.Visible = false;
+        spinner.Visible = true;
+        try
+        {
+            listings = await Marketplace.Fetch(url);
+            Shell.Settings.MarketplaceUrl = url == Marketplace.Official ? "" : url;
+            Shell.Settings.Save();
+            source.SetText((listings.Count == 1 ? "One free mod" : $"{listings.Count} free mods")
+                + (url == Marketplace.Official ? ". " : $" from another list, {url}. ") + "Code mods still ask for your OK before they run.");
+            filter.Count(listings.Count, listings.Count(l => l.IsCode));
+            Fill();
+            tools.Visible = source.Visible = list.Visible = true;
+            _ = LoadPictures();
+        }
+        catch (Exception e)
+        {
+            listings = new();
+            bool offline = e is System.Net.Http.HttpRequestException or TaskCanceledException;
+            failure.Title = offline ? "Couldn't reach the marketplace" : "Couldn't load the marketplace";
+            failure.Description = offline ? "Check your internet connection and reload. You can also load another mod list you trust." : Ui.Plain(e.Message);
+            failed.Visible = true;
+        }
+        finally
+        {
+            spinner.Visible = false;
+        }
+    }
+
+    /// <summary>The list shows straight away; its pictures follow.</summary>
+    async Task LoadPictures()
+    {
+        bool any = false;
+        foreach (var listing in listings.Where(l => l.IconUrl != null && !pictures.ContainsKey(l.IconUrl)).ToList())
+        {
+            pictures[listing.IconUrl!] = Ui.Texture(await Marketplace.Picture(listing.IconUrl));
+            any = true;
+        }
+        if (any) Fill();
+    }
+
+    void Fill()
+    {
+        Ui.Clear(list);
+        if (listings.Count == 0) return;
+        var installed = PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot)
+            .ToDictionary(p => p.Id, p => p.Version, StringComparer.Ordinal);
+        string query = search.GetText().Trim();
+        bool Has(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
+        var shown = listings.Where(l => filter.Shows(l.IsCode) && (query.Length == 0 || Has(l.Name) || Has(l.Author) || Has(l.Description))).ToList();
+        list.Append(shown.Count == 0
+            ? Ui.Text("No mod matches.", "dim-label")
+            : Ui.Group("", "", shown.Select(l => Row(l, installed.GetValueOrDefault(l.Id))).ToArray()));
+    }
+
+    Widget Row(Marketplace.Listing listing, string? installed)
+    {
+        string kind = listing.IsCode ? "Code mod" : "Game mod";
+        var row = Ui.Row(listing.Name, $"{kind}{(listing.Author.Trim().Length > 0 ? " by " + listing.Author : "")}, version {listing.Version}\n{listing.Description}");
+        row.SubtitleLines = 3;
+        row.AddPrefix(Ui.Picture(listing.Name, listing.IconUrl != null ? pictures.GetValueOrDefault(listing.IconUrl) : null));
+        if (installed == listing.Version)
+        {
+            var label = Label.New("Installed");
+            label.AddCssClass("dim-label");
+            row.AddSuffix(label);
+            return row;
+        }
+        string action = installed == null ? "Install" : "Update";
+        Button? button = null;
+        button = Ui.Button(action, () => _ = Install(listing, button!), "suggested-action");
+        button.TooltipText = $"{action} {listing.Name}";
+        row.AddSuffix(button);
+        return row;
+    }
+
+    async Task Install(Marketplace.Listing listing, Button button)
+    {
+        if (!Shell.RequireGameClosed("install a mod")) return;
+        button.Sensitive = false;
+        string? temp = null;
+        try
+        {
+            temp = await Marketplace.Download(listing);
+            Marketplace.RequireSameMod(listing, temp);
+            Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
+        }
+        catch (Exception e)
+        {
+            Dialog.Info("Could not download " + listing.Name, e.Message);
+        }
+        finally
+        {
+            if (temp != null) try { File.Delete(temp); } catch { }
+            Fill();
+        }
+    }
+}

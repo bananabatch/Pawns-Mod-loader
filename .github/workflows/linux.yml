@@ -40,3 +40,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && contains(github.event.head_commit.message, '[game]')
         with: { name: game-test, path: results, if-no-files-found: ignore }
+  app:
+    needs: loader
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: src/Pawns.Loader/bin/Release/net9.0
+          key: loader-${{ hashFiles('src/Pawns.Loader/**', 'src/Shared/**', 'src/GameReferences.props', 'Directory.Build.props') }}
+          fail-on-cache-miss: true
+      - name: Build the Flatpak
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder appstream desktop-file-utils xvfb openbox xdotool imagemagick dbus-x11 libasound2t64 mesa-vulkan-drivers libxcursor1 libxinerama1 libxi6 libxrandr2 > /dev/null
+          bash dev/linux/build-flatpak.sh
+          desktop-file-validate packaging/flatpak/*.desktop
+          appstreamcli validate --no-net packaging/flatpak/*.metainfo.xml || true
+      - uses: actions/upload-artifact@v4
+        with: { name: flatpak, path: dist/*.flatpak, if-no-files-found: error, compression-level: 0 }
+      - name: Try the app
+        run: |
+          flatpak install --user -y --noninteractive dist/*.flatpak
+          mkdir -p ~/Games && curl -sSfL https://api.rocketfoundry.net/download/linux | tar xz -C ~/Games
+          chmod +x dev/linux/*.sh
+          dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh dev/linux/steps.txt pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: pictures, if-no-files-found: ignore }

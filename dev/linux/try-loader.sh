@@ -17,7 +17,10 @@ for mod in "$mods"/*.spacemod; do
 done
 
 cd "$game"
-timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" ./RocketFoundry.x86_64 --resolution 1280x720 ${GAME_ARGS:-} > "$out/game.txt" 2>&1 &
+# Without a graphics card the game starts itself again with OpenGL, so the screen has to outlive the first start.
+Xvfb :77 -screen 0 1280x720x24 > /dev/null 2>&1 & screen=$!
+sleep 1
+DISPLAY=:77 timeout 240 ./RocketFoundry.x86_64 --resolution 1280x720 ${GAME_ARGS:-} > "$out/game.txt" 2>&1 &
 for i in $(seq 1 100); do
   sleep 2
   grep -q '"gameReady": true' "$data/status.json" 2>/dev/null && break
@@ -29,14 +32,14 @@ cp "$data/loader.log" "$data/status.json" "$out/" 2>/dev/null
 cp "$data"/screenshots/*.png "$out/" 2>/dev/null
 # The results are about the loader, not about whose mods were used.
 python3 - "$out" "${hide[@]}" <<'P'
-import pathlib, sys
+import pathlib, re, sys
 for f in pathlib.Path(sys.argv[1]).glob("*"):
     if f.suffix in (".log", ".json", ".txt"):
         t = f.read_text(errors="replace")
         for n, word in enumerate(sys.argv[2:]): t = t.replace(word, f"mod{n // 2 + 1}")
-        f.write_text(t)
+        f.write_text(re.sub(r"(\[mod\d+\]) .*", r"\1 (its own message)", t))
 P
 cat "$out/loader.log"
-pkill RocketFoundry 2>/dev/null
+pkill RocketFoundry 2>/dev/null; kill $screen
 $run disable "$game"; $run status "$game"
 grep -q '"gameReady": true' "$out/status.json" && ! grep -q '"state": "failed"' "$out/status.json"

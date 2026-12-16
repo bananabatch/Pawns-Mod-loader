@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Pawns Mod Loader
+Comment=Add mods to Rocket Foundry
+Exec=pawns-mod-loader %U
+Icon=io.github.bananabatch.PawnsModLoader
+Terminal=false
+Categories=Game;
+Keywords=mod;mods;rocket;foundry;spacemod;
+MimeType=application/x-rocketfoundry-spacemod;
+StartupNotify=true

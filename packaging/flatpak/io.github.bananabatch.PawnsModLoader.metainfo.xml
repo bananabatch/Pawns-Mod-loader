@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.bananabatch.PawnsModLoader</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <name>Pawns Mod Loader</name>
+  <summary>Add mods to Rocket Foundry</summary>
+  <developer id="io.github.bananabatch"><name>Pawn</name></developer>
+  <description>
+    <p>Pawns Mod Loader adds mods to Rocket Foundry, switches them on and off, and takes them out again. Get mods from the marketplace or add a .spacemod file yourself. It also has a guide and a starter project for making your own.</p>
+    <p>Mods with code run with full access to your computer. The app asks before a mod's code runs for the first time, and again whenever that code changes.</p>
+    <p>Made by a fan of the game, not by its developers. You need the Linux version of Rocket Foundry.</p>
+  </description>
+  <launchable type="desktop-id">io.github.bananabatch.PawnsModLoader.desktop</launchable>
+  <url type="homepage">https://github.com/bananabatch/Pawns-Mod-loader</url>
+  <url type="bugtracker">https://github.com/bananabatch/Pawns-Mod-loader/issues</url>
+  <url type="vcs-browser">https://github.com/bananabatch/Pawns-Mod-loader</url>
+  <categories><category>Game</category></categories>
+  <content_rating type="oars-1.1"/>
+  <branding>
+    <color type="primary" scheme_preference="light">#ffd3a8</color>
+    <color type="primary" scheme_preference="dark">#5c2e0b</color>
+  </branding>
+  <releases>
+    <release version="1.5.0" date="2026-12-16">
+      <description><p>The first version for Linux.</p></description>
+    </release>
+  </releases>
+</component>

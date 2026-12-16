@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- A chess pawn. -->
+  <rect x="10" y="14" width="108" height="106" rx="24" fill="#14181f"/>
+  <rect x="10" y="10" width="108" height="106" rx="24" fill="#262d38"/>
+  <g fill="#f58b2b">
+    <circle cx="64" cy="40" r="16"/>
+    <rect x="45" y="55" width="38" height="8" rx="4"/>
+    <path d="M55 63 H73 C73 75 77 83 84 90 H44 C51 83 55 75 55 63 Z"/>
+    <rect x="36" y="89" width="56" height="13" rx="5"/>
+  </g>
+  <path d="M64 24 A16 16 0 0 1 64 56 Z M64 63 H73 C73 75 77 83 84 90 H64 Z" fill="#d96f12" opacity=".55"/>
+</svg>
