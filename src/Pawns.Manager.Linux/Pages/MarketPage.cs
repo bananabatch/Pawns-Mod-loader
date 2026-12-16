@@ -115,7 +115,7 @@ sealed class MarketPage : Page
     Widget Row(Marketplace.Listing listing, string? installed)
     {
         string kind = listing.IsCode ? "Code mod" : "Game mod";
-        var row = Ui.Row(listing.Name, $"{kind}{(listing.Author.Trim().Length > 0 ? " by " + listing.Author : "")}, version {listing.Version}\n{listing.Description}");
+        var row = Ui.Row(listing.Name, $"{kind}{(listing.Author.Trim().Length > 0 ? " by " + listing.Author : "")}, version {listing.Version}\n{listing.Description}".TrimEnd());
         row.SubtitleLines = 3;
         row.AddPrefix(Ui.Picture(listing.Name, listing.IconUrl != null ? pictures.GetValueOrDefault(listing.IconUrl) : null));
         if (installed == listing.Version)

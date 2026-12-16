@@ -1,0 +1,7 @@
+<Project>
+  <!-- The folder with RocketFoundry.exe (RocketFoundry.x86_64 on Linux) in it. Pawns Mod Loader must be installed there.
+       This file is only for your computer: .gitignore keeps it out of your repository. -->
+  <PropertyGroup>
+    <GameDir>C:\Games\RocketFoundry</GameDir>
+  </PropertyGroup>
+</Project>

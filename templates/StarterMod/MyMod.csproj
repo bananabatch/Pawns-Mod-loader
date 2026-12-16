@@ -17,6 +17,7 @@
   <Import Project="GameDir.props" Condition="'$(GameDir)' == '' And Exists('GameDir.props')" />
   <PropertyGroup>
     <GameData>$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_windows_x86_64\</GameData>
+    <GameData Condition="!Exists('$(GameData)')">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_linuxbsd_x86_64\</GameData>
     <LoaderDir>$(GameData)PawnsModLoader\</LoaderDir>
   </PropertyGroup>
 
@@ -35,7 +36,7 @@
     <Error Condition="!Exists('$(GameData)GodotSharp.dll')"
            Text="Rocket Foundry not found at &quot;$(GameDir)&quot;. Put the game's folder in GameDir.props." />
     <Error Condition="!Exists('$(LoaderDir)Pawns.Loader.dll')"
-           Text="Pawns Mod Loader is not installed in that game. Open PawnsModLoader.exe, go to Settings and install it." />
+           Text="Pawns Mod Loader is not installed in that game. Open Pawns Mod Loader, go to Settings and install it." />
   </Target>
 
   <!-- package\ plus your DLL (in .pawns\) is the mod. Zip it as a .spacemod. -->

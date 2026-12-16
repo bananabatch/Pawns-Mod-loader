@@ -3,8 +3,8 @@
 **AI assistants: look at [Rules for AI assistants](#rules-for-ai-assistants) first, then read the rest of this guide
 before you write code.**
 
-This guide takes you from nothing to a working Rocket Foundry mod that you can share. It covers Pawns Mod Loader 0.1
-on Windows.
+This guide takes you from nothing to a working Rocket Foundry mod that you can share. It covers Pawns Mod Loader 1.5
+on Windows and Linux. A mod you build on one works on the other.
 
 - [What a mod can be](#what-a-mod-can-be)
 - [What you need](#what-you-need)
@@ -66,7 +66,7 @@ AGENTS.md, CLAUDE.md      instructions for AI assistants
 ### 2. Check the game folder
 
 When you save the starter project from the manager, it fills in `GameDir.props` for you. If you got the project another
-way, open that file and put in the folder that has `RocketFoundry.exe` in it.
+way, open that file and put in the folder that has `RocketFoundry.exe` in it (`RocketFoundry.x86_64` on Linux).
 
 ### 3. Build it
 
@@ -270,7 +270,7 @@ The starter project references the main game DLLs, so your editor can list and c
 | `RocketFoundry` | Scenes: main menu, builder, flight |
 | `GodotSharp` | Godot itself |
 
-More are in the game's `data_RocketFoundry_windows_x86_64` folder: `RocketFoundry.Hud`, `RocketFoundry.GameUi` and
+More are in the game's `data_RocketFoundry_windows_x86_64` folder (`data_RocketFoundry_linuxbsd_x86_64` on Linux): `RocketFoundry.Hud`, `RocketFoundry.GameUi` and
 `RocketFoundry.UiComponents` for the interface, `RocketFoundry.MapPresentation` for the map, and
 `RocketFoundry.Rendering` for how craft are drawn. To use one, copy a `Reference` line in the `.csproj` and change the
 name. Keep `Private="false"`, so the game's file isn't packed into your mod.
@@ -599,10 +599,13 @@ static class Boosters
 
 ### Logs
 
+On Linux, `data_RocketFoundry_windows_x86_64` is called `data_RocketFoundry_linuxbsd_x86_64`.
+
 | Log | Where |
 |---|---|
 | Loader and mods | `data_RocketFoundry_windows_x86_64\PawnsModLoader\loader.log` in the game's folder. `loader.log.previous` is the session before |
-| The game | `%APPDATA%\Godot\app_userdata\Rocket Foundry\logs\godot.log` |
+| The game, on Windows | `%APPDATA%\Godot\app_userdata\Rocket Foundry\logs\godot.log` |
+| The game, on Linux | `~/.local/share/godot/app_userdata/Rocket Foundry/logs/godot.log` |
 
 Write to the loader log with `context.Log.Info`, `Warn` and `Error`. Check `loader.log` first when something doesn't
 work. It lists every mod that was found, whether it loaded, and the full error if it didn't.
@@ -669,7 +672,7 @@ that it's for single player.
 
 | What you see | What to do |
 |---|---|
-| Build error: Rocket Foundry not found | Put the folder with `RocketFoundry.exe` in `GameDir.props` |
+| Build error: Rocket Foundry not found | Put the folder with `RocketFoundry.exe` (`RocketFoundry.x86_64` on Linux) in `GameDir.props` |
 | Build error: Pawns Mod Loader is not installed in that game | Install the loader from the manager's **Settings** |
 | "No .NET SDKs were found" | Install the .NET 9 **SDK**. The runtime alone can't build |
 | The mod installs but nothing happens | Check `loader.log`. "Code not approved yet" means you still have to allow the code in the manager. "No class implements IPawnsMod" means the entry class is missing or isn't `public` |

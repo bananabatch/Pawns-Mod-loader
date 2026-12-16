@@ -9,6 +9,10 @@ data="$game/data_RocketFoundry_linuxbsd_x86_64/PawnsModLoader"
 run="dotnet $here/src/Pawns.Installer/bin/Release/net9.0/PawnsInstaller.dll"
 
 $run install "$game" "$here/src/Pawns.Loader/bin/Release/net9.0" || exit 1
+# The starter project has to build on Linux too.
+starter=$(mktemp -d) && cp -r "$here/templates/StarterMod/." "$starter"
+dotnet build "$starter" -c Release -v q "-p:GameDir=$game" && cp "$starter"/bin/*.spacemod "$mods/" || exit 1
+
 for mod in "$mods"/*.spacemod; do
   id=$(unzip -p "$mod" mod.json | python3 -c 'import json,sys; print(json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))["id"])')
   name=$(unzip -p "$mod" mod.json | python3 -c 'import json,sys; print(json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))["name"])')

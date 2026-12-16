@@ -53,7 +53,7 @@ jobs:
       - name: Build the Flatpak
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder appstream desktop-file-utils xvfb openbox xdotool imagemagick dbus-x11 libasound2t64 mesa-vulkan-drivers libxcursor1 libxinerama1 libxi6 libxrandr2 > /dev/null
+          sudo apt-get update -q && sudo apt-get install -yq flatpak flatpak-builder appstream desktop-file-utils xvfb openbox xdotool imagemagick dbus-x11 libasound2t64 mesa-vulkan-drivers libxcursor1 libxinerama1 libxi6 libxrandr2 python3-gi gir1.2-gtk-4.0 > /dev/null
           bash dev/linux/build-flatpak.sh
           desktop-file-validate packaging/flatpak/*.desktop
           appstreamcli validate --no-net packaging/flatpak/*.metainfo.xml || true
@@ -64,7 +64,10 @@ jobs:
           flatpak install --user -y --noninteractive dist/*.flatpak
           mkdir -p ~/Games && curl -sSfL https://api.rocketfoundry.net/download/linux | tar xz -C ~/Games
           chmod +x dev/linux/*.sh
+          # The example from this repository, as a file to open and to drag in.
+          (cd templates/StarterMod/package && zip -qr ~/test.spacemod .)
           dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh dev/linux/steps.txt pictures
+          FLATPAK_ARGS=--env=ADW_DEBUG_COLOR_SCHEME=prefer-dark dbus-run-session xvfb-run -a -s "-screen 0 1280x800x24" dev/linux/test-app.sh dev/linux/steps-dark.txt pictures-dark
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures, path: pictures, if-no-files-found: ignore }
+        with: { name: pictures, path: "pictures*/", if-no-files-found: ignore }

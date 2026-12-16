@@ -37,7 +37,7 @@ sealed class SettingsPage : Page
 
         game = Ui.Row("Rocket Foundry folder");
         game.SubtitleSelectable = true;
-        game.AddSuffix(Ui.Button("Changeâ€¦", ChangeGame));
+        game.AddSuffix(Ui.Button("Change…", ChangeGame));
         game.AddSuffix(Ui.IconButton("folder-open-symbolic", "Open the game's folder", () => { if (Shell.Game != null) Shell.OpenFolder(Shell.Game.GameDir); }));
         mods = Ui.Row("Mods folder");
         mods.SubtitleSelectable = true;
@@ -57,7 +57,7 @@ sealed class SettingsPage : Page
 
     public override void Refresh()
     {
-        game.Subtitle = Shell.Game?.GameDir ?? (Shell.Searching ? "Looking for itâ€¦" : $"Not found. Choose the folder with {Game.ExeName} in it.");
+        game.Subtitle = Shell.Game?.GameDir ?? (Shell.Searching ? "Looking for it…" : $"Not found. Choose the folder with {Game.ExeName} in it.");
         mods.Subtitle = Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot;
         var state = Shell.Loader;
         (loader.Title, loader.Subtitle, on.Label) = state switch
@@ -78,7 +78,12 @@ sealed class SettingsPage : Page
         var dialog = FileDialog.New();
         dialog.Title = "Choose the Rocket Foundry folder";
         if (await dialog.SelectFolderAsync(Shell.Window!.Widget) is not { } folder) return;
-        if (Game.Validate(folder.GetPath()) is { } dir) Shell.SetGame(dir);
-        else Dialog.Info("That isn't the Rocket Foundry folder", $"Choose the folder that has {Game.ExeName} and the data_RocketFoundry_linuxbsd_x86_64 folder in it.");
+        if (Game.Validate(folder.GetPath()) is not { } dir)
+            Dialog.Info("That isn't the Rocket Foundry folder", $"Choose the folder that has {Game.ExeName} and the data_RocketFoundry_linuxbsd_x86_64 folder in it.");
+        else if (dir.StartsWith("/run/", StringComparison.Ordinal) && dir.Contains("/doc/"))
+            // A stand-in the desktop makes for folders the Flatpak has no access to. The game can't start from there.
+            Dialog.Info("This app isn't allowed to use that folder", "Move the game into your home folder, or allow the folder in an app like Flatseal, then choose it again.");
+        else
+            Shell.SetGame(dir);
     });
 }

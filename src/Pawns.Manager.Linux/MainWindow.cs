@@ -217,8 +217,9 @@ public sealed class MainWindow
             LoaderState.NoGame when Shell.Searching => ("Looking for the game", false),
             _ => ("Loader has no game", false),
         };
-        Say(loaderIcon, loaderText, text, good);
-        Say(gameIcon, gameText, game == null ? Shell.Searching ? "Looking for the game" : "Game not found" : running ? "Game running" : "Game not running", running);
+        Say(loaderIcon, loaderText, text, good ? "object-select-symbolic" : "dialog-warning-symbolic", good ? "success" : "warning");
+        Say(gameIcon, gameText, game == null ? Shell.Searching ? "Looking for the game" : "Game not found" : running ? "Game running" : "Game not running",
+            running ? "object-select-symbolic" : "applications-games-symbolic", running ? "success" : "dim-label");
 
         launchButton.Sensitive = game != null && !running && !launching;
         killButton.Sensitive = running;
@@ -226,12 +227,12 @@ public sealed class MainWindow
         open?.Refresh();
     }
 
-    static void Say(Image icon, Label label, string text, bool good)
+    static void Say(Image icon, Label label, string text, string iconName, string style)
     {
         label.SetText(text);
-        icon.SetFromIconName(good ? "object-select-symbolic" : "dialog-warning-symbolic");
-        icon.RemoveCssClass(good ? "warning" : "success");
-        icon.AddCssClass(good ? "success" : "warning");
+        icon.SetFromIconName(iconName);
+        foreach (string old in new[] { "success", "warning", "dim-label" }) icon.RemoveCssClass(old);
+        icon.AddCssClass(style);
     }
 
     /// <summary>Starts the game. The button stays off until it shows up, so a second click can't start it twice.</summary>

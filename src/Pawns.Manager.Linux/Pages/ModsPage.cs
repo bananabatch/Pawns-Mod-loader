@@ -61,7 +61,7 @@ sealed class ModsPage : Page
 
     static Widget Row(ModItem item)
     {
-        var row = Ui.Row(item.Name, item.Byline + "\n" + item.Description);
+        var row = Ui.Row(item.Name, (item.Byline + "\n" + item.Description).TrimEnd());
         row.SubtitleLines = 3;
         row.TooltipText = item.Id;
         row.AddPrefix(Ui.Picture(item.Name, Icon(item.Package.IconPath)));
@@ -100,10 +100,10 @@ sealed class ModsPage : Page
             entry.OnClicked += (_, _) => { popover.Popdown(); Ui.Later(action); };
             entries.Append(entry);
         }
-        if (item.HasCode) Entry(item.NeedsApproval ? "Review and allow codeâ€¦" : "Review code permissionâ€¦", () => Shell.Approve(item.Package));
-        if (item.HasError) Entry("Show errorâ€¦", () => Dialog.Info($"{item.Name} failed to load", item.Error!));
+        if (item.HasCode) Entry(item.NeedsApproval ? "Review and allow code…" : "Review code permission…", () => Shell.Approve(item.Package));
+        if (item.HasError) Entry("Show error…", () => Dialog.Info($"{item.Name} failed to load", item.Error!));
         Entry("Open folder", () => Shell.OpenFolder(item.Package.Directory));
-        Entry("Uninstallâ€¦", () => Shell.Uninstall(item));
+        Entry("Uninstall…", () => Shell.Uninstall(item));
         popover.Child = entries;
 
         var button = MenuButton.New();

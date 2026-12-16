@@ -1,11 +1,44 @@
-shot 1-home
-click 100 115
-shot 2-mods
-click 100 155
-wait 6
-shot 3-market
-click 100 195
+click 1034 193
+shot 01-after-install
+key Return
 wait 2
-shot 4-guide
-click 100 235
-shot 5-settings
+shot 02-loader-on
+click 100 151
+wait 6
+click 1107 452
+wait 4
+shot 03-install-question
+key Return
+wait 3
+shot 04-second-question
+key Return
+wait 3
+shot 05-after-install
+click 100 113
+shot 06-mods
+click 1196 768
+wait 45
+shot 07-game
+host pgrep -a RocketFoundry
+front
+shot 08-game-running
+click 1068 768
+shot 09-kill-question
+key Tab
+key Return
+wait 4
+shot 10-after-kill
+host pgrep -a RocketFoundry || echo "The game is closed."
+host cat ~/Games/*/data_*/PawnsModLoader/loader.log | tail -5
+host cd /tmp && cp ~/test.spacemod . && flatpak run io.github.bananabatch.PawnsModLoader test.spacemod & sleep 4
+shot 11-opened-a-file
+key Escape
+host python3 dev/linux/drag.py ~/test.spacemod & sleep 3; xdotool search --name "Drag source" windowmove 900 500
+shot 12-drag
+drag 1000 580 600 400
+wait 2
+shot 13-dropped
+key Escape
+front
+size 400 760
+shot 14-narrow
