@@ -65,8 +65,8 @@ dotnet build -c Release
 
 `src/Pawns.Manager/bin/Release/net9.0-windows/` then holds `PawnsModLoader.exe` with the loader in `loader/`.
 
-`dev/make-release.ps1` makes the zip for players in `dist/`: one program that brings .NET along, the loader and the
-licenses.
+`dev/make-release.ps1` makes the zip for players in `dist/`: the program, the loader, the licenses, and the .NET files it
+needs in `dotnet/`, left as Microsoft signed them.
 
 ## Layout
 

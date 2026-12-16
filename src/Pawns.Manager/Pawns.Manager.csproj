@@ -8,8 +8,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>PawnsModLoader</AssemblyName>
     <RootNamespace>Pawns.Manager</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.5.0</Version>
     <Product>Pawns Mod Loader</Product>
+    <Company>Pawn</Company>
+    <AssemblyTitle>Pawns Mod Loader</AssemblyTitle>
+    <Description>Installs and manages mods for Rocket Foundry. Open source: https://github.com/bananabatch/Pawns-Mod-loader</Description>
+    <Copyright>Pawn. Open source under the MPL-2.0.</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
