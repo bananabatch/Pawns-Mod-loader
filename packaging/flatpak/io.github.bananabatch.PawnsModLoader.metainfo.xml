@@ -22,6 +22,9 @@
     <color type="primary" scheme_preference="dark">#5c2e0b</color>
   </branding>
   <releases>
+    <release version="1.5.1" date="2026-12-16">
+      <description><p>You can send in your own mods from the Mod Marketplace.</p></description>
+    </release>
     <release version="1.5.0" date="2026-12-16">
       <description><p>The first version for Linux.</p></description>
     </release>

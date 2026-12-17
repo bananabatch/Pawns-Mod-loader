@@ -45,7 +45,9 @@ sealed class MarketPage : Page
         failed.Visible = false;
         spinner.SetSizeRequest(48, 48);
 
-        Widget = Ui.Scroll(Ui.Column(18, tools, source, spinner, failed, list), 860);
+        var sendIn = Ui.Group("", "", Ui.LinkRow("Send in a mod", "Opens a form on GitHub, where you need a free account. Every mod is looked at before it shows up here.", () => Ui.Open(Marketplace.SendIn)));
+
+        Widget = Ui.Scroll(Ui.Column(18, tools, source, spinner, failed, list, sendIn), 860);
     }
 
     public override Widget Widget { get; }

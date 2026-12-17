@@ -89,6 +89,12 @@ public partial class MarketPage : UserControl
     void OnUrlChanged(object sender, TextChangedEventArgs e) =>
         UrlHint.Visibility = UrlBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+    void OnSendIn(object sender, RoutedEventArgs e)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Marketplace.SendIn) { UseShellExecute = true }); }
+        catch (Exception ex) { Shell.Toast("Could not open the link: " + ex.Message); }
+    }
+
     async void OnReload(object sender, RoutedEventArgs e)
     {
         await Load(Marketplace.Url);

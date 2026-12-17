@@ -93,6 +93,10 @@
 
                 <TextBlock x:Name="SourceText" Style="{StaticResource Body}" Margin="0,0,0,8" Visibility="Collapsed" />
                 <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" />
+
+                <TextBlock Margin="0,20,0,0" Style="{StaticResource Body}"
+                           Text="Made a mod? Send it in, code mods and game mods both. This opens a form on GitHub, where you need a free account. Every mod is looked at before it shows up here." />
+                <Button HorizontalAlignment="Left" Margin="0,4,0,12" Style="{StaticResource GhostButton}" Content="Send in a mod" Click="OnSendIn" />
             </StackPanel>
         </ScrollViewer>
     </Grid>

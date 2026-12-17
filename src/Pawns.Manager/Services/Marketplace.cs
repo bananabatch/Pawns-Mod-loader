@@ -25,6 +25,9 @@ public static class Marketplace
     /// <summary>The marketplace everyone gets unless they load another list.</summary>
     public const string Official = "https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/mods.json";
 
+    /// <summary>The form where people send in their own mods. Somebody looks at each one before it gets on the list.</summary>
+    public const string SendIn = "https://github.com/bananabatch/pawns-marketplace/issues/new?template=mod.yml";
+
     /// <summary>The list in use: the player's own address, or the official one.</summary>
     public static string Url => string.IsNullOrWhiteSpace(Shell.Settings.MarketplaceUrl) ? Official : Shell.Settings.MarketplaceUrl;
 
