@@ -20,6 +20,7 @@ namespace TestPilot;
 ///   move X Y | drag X Y X2 Y2 | scroll X Y up|down [N]
 ///   key NAME           such as Escape, M, Ctrl+Z
 ///   type TEXT | wait SECONDS | shot FILE.png
+///   until "TEXT" [SECONDS] | gone "TEXT" [SECONDS]   wait until a text shows, or is gone (30 s at most if not given)
 ///   texts [FILTER]     list visible text with its place
 ///   size W H           resize the window
 /// "done" is written to the out file at the end.
@@ -144,6 +145,18 @@ public sealed class TestPilotMod : IPawnsMod
                 await Frames(2);
                 break;
             case "wait": await Tree.ToSignal(Tree.CreateTimer(Num(w[0]), true, false, true), SceneTreeTimer.SignalName.Timeout); break;
+            case "until" or "gone":
+            {
+                int end = rest.IndexOf('"', 1);
+                string text = rest[1..end], after = rest[(end + 1)..].Trim();
+                ulong stop = Time.GetTicksMsec() + (ulong)((after.Length > 0 ? Num(after) : 30) * 1000);
+                while (Find(text, 1) != null != (verb == "until"))
+                {
+                    if (Time.GetTicksMsec() > stop) throw new Exception("gave up waiting");
+                    await Frames(3);
+                }
+                break;
+            }
             case "shot":
                 await Tree.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using (Image image = Root.GetTexture().GetImage())
