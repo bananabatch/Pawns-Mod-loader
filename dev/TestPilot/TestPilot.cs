@@ -35,6 +35,7 @@ public sealed class TestPilotMod : IPawnsMod
     {
         log = context.Log;
         // The game polls the real mouse in places; give it the scripted one, so the person at the PC can't disturb a test.
+        // Only once a script has run: until then the game keeps the real mouse, so Test Pilot can stay switched on.
         void Replace(Type type, string method, string with, params Type[] args)
         {
             var target = AccessTools.Method(type, method, args);
@@ -54,6 +55,7 @@ public sealed class TestPilotMod : IPawnsMod
     static async Task Run(string script, Task before)
     {
         await before;
+        driving = true;
         report.Clear();
         string? outFile = null;
         foreach (string raw in script.Split('\n'))
@@ -185,32 +187,34 @@ public sealed class TestPilotMod : IPawnsMod
 
     static Vector2 mouse;
     static readonly HashSet<MouseButton> held = new();
+    static bool driving;   // a script has run in this game: the scripted mouse stands in for the real one from now on
 
     static Vector2 InRoot => Root.GetFinalTransform().AffineInverse() * mouse;
 
     static bool GlobalMouse(CanvasItem __instance, ref Vector2 __result)
     {
-        if (__instance.GetViewport() != Root) return true;
+        if (!driving || __instance.GetViewport() != Root) return true;
         __result = __instance.GetCanvasTransform().AffineInverse() * InRoot;
         return false;
     }
 
     static bool LocalMouse(CanvasItem __instance, ref Vector2 __result)
     {
-        if (__instance.GetViewport() != Root) return true;
+        if (!driving || __instance.GetViewport() != Root) return true;
         __result = __instance.GetGlobalTransformWithCanvas().AffineInverse() * InRoot;
         return false;
     }
 
     static bool ViewportMouse(Viewport __instance, ref Vector2 __result)
     {
-        if (__instance != Root) return true;
+        if (!driving || __instance != Root) return true;
         __result = InRoot;
         return false;
     }
 
     static bool MouseHeld(MouseButton button, ref bool __result)
     {
+        if (!driving) return true;
         __result = held.Contains(button);
         return false;
     }
