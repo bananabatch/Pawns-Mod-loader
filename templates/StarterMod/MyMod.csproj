@@ -9,6 +9,8 @@
     <!-- Line numbers in error logs, without your folder names ending up in the DLL. -->
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=.</PathMap>
+    <!-- Keeps your own folder's name out of the DLL. -->
+    <EnableSourceLink>false</EnableSourceLink>
     <!-- Puts the DLLs of any NuGet package you add beside yours, so they get packed too. -->
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>

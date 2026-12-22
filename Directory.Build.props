@@ -3,6 +3,8 @@
     <!-- Line numbers in error logs, without the builder's folder names ending up in the files people download. -->
     <DebugType>embedded</DebugType>
     <PathMap>$(MSBuildThisFileDirectory)=./</PathMap>
+    <!-- Source Link would put the builder's own folder back into every DLL, next to the commit's id. -->
+    <EnableSourceLink>false</EnableSourceLink>
     <!-- Without this the commit's id ends up in every DLL, and the manager would offer a loader update that changes nothing. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
