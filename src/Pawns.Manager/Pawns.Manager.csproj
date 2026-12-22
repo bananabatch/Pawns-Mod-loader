@@ -9,7 +9,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AssemblyName>PawnsModLoader</AssemblyName>
     <RootNamespace>Pawns.Manager</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.5.2</Version>
     <Product>Pawns Mod Loader</Product>
     <Company>Pawn</Company>
     <AssemblyTitle>Pawns Mod Loader</AssemblyTitle>

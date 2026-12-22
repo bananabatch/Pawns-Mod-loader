@@ -53,7 +53,7 @@ Code mods can do anything the game can do on your computer. Only allow code from
 the manager looks through its code without running it and lists what stands out, such as starting programs or using the
 internet. That is a help, not a promise that a mod is safe.
 
-If the game crashes while it starts, the next start leaves all code mods out (safe mode), so you can always get back in.
+If the game crashes while it starts, the next start leaves all code mods out (safe mode), so you can always get back in. A popup on the main menu says so and can restart the game with your mods.
 The manager says which mod was loading and can switch it off.
 
 While the loader is on, the game's usage statistics and crash reports are not sent, so trouble caused by mods doesn't

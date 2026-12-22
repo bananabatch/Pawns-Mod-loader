@@ -15,5 +15,6 @@
     <Reference Include="RocketFoundry.Content"><HintPath>$(GameDataDir)RocketFoundry.Content.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="RocketFoundry.Core"><HintPath>$(GameDataDir)RocketFoundry.Core.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="RocketFoundry.Foundation"><HintPath>$(GameDataDir)RocketFoundry.Foundation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry.UiComponents"><HintPath>$(GameDataDir)RocketFoundry.UiComponents.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>

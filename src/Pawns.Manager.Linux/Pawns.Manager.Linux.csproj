@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>pawns-mod-loader</AssemblyName>
     <RootNamespace>Pawns.Manager</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.5.2</Version>
     <Product>Pawns Mod Loader</Product>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

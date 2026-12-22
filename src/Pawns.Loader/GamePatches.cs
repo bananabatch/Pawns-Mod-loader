@@ -240,5 +240,7 @@ static class GamePatches
         {
             Log.Warn("Could not add the main menu badge: " + e.Message);
         }
+        try { SafeModeNotice.Show(__instance); }
+        catch (Exception e) { Log.Warn("Could not show the safe mode popup: " + e.Message); }
     }
 }

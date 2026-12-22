@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Pawns.Loader</AssemblyName>
     <RootNamespace>Pawns.Loader</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.5.2</Version>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- IL3000: the manager is published as one file, the loader never is: it is loaded from its own folder in the game. -->
     <NoWarn>$(NoWarn);CS1591;IL3000</NoWarn>
