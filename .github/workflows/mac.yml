@@ -65,8 +65,8 @@ jobs:
       - name: Get .NET's Mac parts
         run: |
           printf '{ "sdk": { "version": "9.0.100", "rollForward": "latestFeature" } }' > global.json
-          dotnet --version; ls -d /Applications/Xcode*.app
-          sudo dotnet workload install macos --skip-manifest-update > workload.txt 2>&1 || { tail -20 workload.txt; exit 1; }
+          sudo dotnet workload install macos > workload.txt 2>&1 || { tail -20 workload.txt; exit 1; }
+          echo "DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer" >> "$GITHUB_ENV"
           dotnet workload list
       - name: Build the app
         run: bash dev/mac/build-app.sh
