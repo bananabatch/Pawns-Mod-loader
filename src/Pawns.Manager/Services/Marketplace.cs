@@ -13,11 +13,13 @@ namespace Pawns.Manager.Services;
 /// <summary>
 /// The marketplace reads a plain JSON list of free mods from an https address:
 /// { "loader": { "version", "page": "https://…" },
+///   "testBuild": "https://…/file",
 ///   "banned": [ { "id", "name", "reason" } ],
 ///   "mods": [ { "id", "name", "author", "version", "description", "kind": "code" | "game",
 ///               "download": "https://…/mod.spacemod", "sha256": "…", "icon": "https://…/icon.png" } ] }
 /// "download" and "icon" may also be paths beside the list. "loader" is the newest Pawns Mod Loader
 /// and "banned" holds mods that were taken off; the manager and the loader only listen to those two on the official list.
+/// "testBuild" is a locked file for testers that isn't one of the mods, see <see cref="TestBuild"/>.
 /// Every download is checked against its sha256 before it is installed, and code mods still need the user's OK.
 /// </summary>
 public static class Marketplace
@@ -74,6 +76,35 @@ public static class Marketplace
         if (!Uri.TryCreate(page, UriKind.Absolute, out var address) || !IsAllowed(address)) return null;
         return System.Version.TryParse(version, out var newest) && System.Version.TryParse(Shell.Version, out var mine) && newest > mine
             ? (version, page) : null;
+    }
+
+    /// <summary>Where the locked test build is, or null when there is none. Only the official list counts, or one on this computer to try things out.</summary>
+    public static async Task<string?> TestBuildAddress()
+    {
+        string list = Uri.TryCreate(Url, UriKind.Absolute, out var own) && own.IsLoopback ? Url : Official;
+        return S(await Read(list), "testBuild") is { } address ? Beside(new Uri(list), address) : null;
+    }
+
+    /// <summary>Starts a download. Reading only its beginning and closing it leaves the rest where it is.</summary>
+    public static Task<Stream> Open(string address)
+    {
+        RequireHttps(address);
+        return http.GetStreamAsync(address);
+    }
+
+    /// <summary>What is left of a download.</summary>
+    public static async Task<byte[]> ReadRest(Stream source)
+    {
+        using var limit = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(15));   // a connection that hangs ends some time
+        var rest = new MemoryStream();
+        var buffer = new byte[81920];
+        int read;
+        while ((read = await source.ReadAsync(buffer, limit.Token)) > 0)
+        {
+            if (rest.Length + read > MaxDownload) throw new InvalidDataException("the download is too large");
+            rest.Write(buffer, 0, read);
+        }
+        return rest.ToArray();
     }
 
     static async Task<JsonObject> Read(string url)

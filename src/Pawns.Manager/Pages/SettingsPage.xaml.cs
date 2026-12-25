@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 using Pawns.Manager.Services;
@@ -20,7 +23,7 @@ public partial class SettingsPage : UserControl
         OpacitySlider.Value = Math.Round((1 - Shell.Settings.Opacity) * 100);
         OpacityValue.Text = $"{OpacitySlider.Value:0}%";
         loading = false;
-        Loaded += (_, _) => Refresh();
+        Loaded += (_, _) => { Refresh(); if (TestBuild.Unlocked) _ = LookAtTestBuild(null); };
     }
 
     void BuildSwatches()
@@ -117,6 +120,100 @@ public partial class SettingsPage : UserControl
         };
         LoaderOnButton.IsEnabled = state != LoaderState.NoGame;
         LoaderOffButton.IsEnabled = state is LoaderState.On or LoaderState.Outdated;
+        ShowTestBuild();
+    }
+
+    // ---- The test build ------------------------------------------------------------------------------
+
+    Marketplace.Listing? testBuild;
+    bool testBusy;
+
+    /// <summary>The password box while it is locked, the build and its button once it isn't.</summary>
+    void ShowTestBuild()
+    {
+        bool open = TestBuild.Unlocked;
+        TestLocked.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        TestOpen.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        TestPassword.IsEnabled = !testBusy;
+        TestUnlock.IsEnabled = !testBusy && TestPassword.Password.Trim().Length > 0;
+        TestUnlock.Content = testBusy ? "Checking…" : "Unlock";
+        if (!open) return;
+
+        (TestAbout.Text, object action, TestInstall.IsEnabled) = TestBuild.Describe(testBuild, testBusy);
+        TestInstall.Content = action;
+        TestLock.IsEnabled = !testBusy;
+    }
+
+    void SayAboutTestBuild(string? problem)
+    {
+        TestProblem.Text = problem ?? "";
+        TestProblem.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Asks what test build there is, with the password just typed or the key from last time.</summary>
+    async Task LookAtTestBuild(string? password)
+    {
+        if (testBusy) return;
+        (testBusy, testBuild) = (true, null);
+        SayAboutTestBuild(null);
+        ShowTestBuild();
+        try
+        {
+            testBuild = await TestBuild.Look(password);
+            TestPassword.Clear();
+        }
+        catch (Exception e)
+        {
+            SayAboutTestBuild(TestBuild.Problem(e, password != null));
+        }
+        testBusy = false;
+        ShowTestBuild();
+    }
+
+    void OnTestPassword(object sender, RoutedEventArgs e)
+    {
+        TestPasswordHint.Visibility = TestPassword.Password.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        TestUnlock.IsEnabled = !testBusy && TestPassword.Password.Trim().Length > 0;
+    }
+
+    void OnTestKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && TestUnlock.IsEnabled) OnTestUnlock(sender, e);
+    }
+
+    void OnTestUnlock(object sender, RoutedEventArgs e) => _ = LookAtTestBuild(TestPassword.Password.Trim());
+
+    void OnTestLock(object sender, RoutedEventArgs e)
+    {
+        TestBuild.Lock();
+        testBuild = null;
+        SayAboutTestBuild(null);
+        ShowTestBuild();
+    }
+
+    async void OnTestInstall(object sender, RoutedEventArgs e)
+    {
+        if (testBuild == null) { _ = LookAtTestBuild(null); return; }
+        if (testBusy || !Shell.RequireGameClosed("install the test build")) return;
+        testBusy = true;
+        SayAboutTestBuild(null);
+        ShowTestBuild();
+        string? temp = null;
+        try
+        {
+            (testBuild, temp) = await TestBuild.Download();
+            Shell.InstallModFile(temp);
+        }
+        catch (Exception ex)
+        {
+            SayAboutTestBuild(TestBuild.Problem(ex, false));
+        }
+        finally
+        {
+            if (temp != null) try { File.Delete(temp); } catch { }
+            testBusy = false;
+            ShowTestBuild();
+        }
     }
 
     void OnTheme(object sender, RoutedEventArgs e)

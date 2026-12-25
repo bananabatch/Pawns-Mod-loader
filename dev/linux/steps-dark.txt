@@ -9,3 +9,7 @@ wait 2
 click 460 237
 wait 2
 shot 23-guide-link
+click 100 227
+wait 1
+wheel 760 500 20
+shot 24-test-build-locked

@@ -104,6 +104,32 @@
                 </StackPanel>
             </StackPanel>
 
+            <!-- Test build -->
+            <StackPanel Margin="0,0,0,34">
+                <TextBlock Text="Pawns test build" Style="{StaticResource SectionTitle}" />
+                <StackPanel x:Name="TestLocked">
+                    <TextBlock Style="{StaticResource Body}" Margin="0,3,0,12" Text="Early builds for testers. You need the password for them." />
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="320">
+                            <PasswordBox x:Name="TestPassword" AutomationProperties.Name="Password of the test build" Style="{StaticResource PasswordField}"
+                                         PasswordChanged="OnTestPassword" KeyDown="OnTestKey" />
+                            <TextBlock x:Name="TestPasswordHint" Text="Password" Foreground="{DynamicResource FaintBrush}" IsHitTestVisible="False"
+                                       VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+                        </Grid>
+                        <Button x:Name="TestUnlock" Style="{StaticResource PrimaryButton}" Content="Unlock" Click="OnTestUnlock" MinWidth="96" Margin="10,0,0,0" IsEnabled="False" />
+                    </StackPanel>
+                </StackPanel>
+                <DockPanel x:Name="TestOpen" Margin="0,3,0,0" Visibility="Collapsed">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,3,0,0">
+                        <Button x:Name="TestLock" Style="{StaticResource GhostButton}" Content="Lock" Click="OnTestLock" Margin="0,0,8,0"
+                                ToolTip="Asks for the password again next time. A test build you installed stays." />
+                        <Button x:Name="TestInstall" Style="{StaticResource PrimaryButton}" Content="Install" Click="OnTestInstall" MinWidth="96" />
+                    </StackPanel>
+                    <TextBlock x:Name="TestAbout" Style="{StaticResource Body}" />
+                </DockPanel>
+                <TextBlock x:Name="TestProblem" Style="{StaticResource Body}" Margin="0,8,0,0" Foreground="{DynamicResource BadBrush}" Visibility="Collapsed" />
+            </StackPanel>
+
             <!-- Remove -->
             <StackPanel Margin="0,0,0,20">
                 <DockPanel>

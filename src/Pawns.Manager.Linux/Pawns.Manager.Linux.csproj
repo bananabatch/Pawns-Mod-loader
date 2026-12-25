@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>pawns-mod-loader</AssemblyName>
     <RootNamespace>Pawns.Manager</RootNamespace>
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <Product>Pawns Mod Loader</Product>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
@@ -15,7 +15,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Compile Include="..\Shared.Install\*.cs" LinkBase="Shared.Install" />
-    <Compile Include="..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs" LinkBase="Services" />
+    <Compile Include="..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\LockedFile.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs;..\Pawns.Manager\Services\TestBuild.cs" LinkBase="Services" />
   </ItemGroup>
 
   <ItemGroup>

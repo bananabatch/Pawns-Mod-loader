@@ -33,6 +33,9 @@ public sealed class ManagerSettings
     /// <summary>The banned mods this player has and was already told about, by id.</summary>
     public List<string> ToldBans { get; set; } = new();
 
+    /// <summary>The key to the test build once its password was right here, with the salt it was made with. Normally empty.</summary>
+    public string TestBuildKey { get; set; } = "";
+
     public static ManagerSettings Load()
     {
         var s = new ManagerSettings();
@@ -40,6 +43,7 @@ public sealed class ManagerSettings
         s.GameDir = Str(json, "gameDir") ?? "";
         s.Theme = Str(json, "theme") ?? "graphite";
         s.MarketplaceUrl = Str(json, "marketplaceUrl") ?? "";
+        s.TestBuildKey = Str(json, "testBuildKey") ?? "";
         if (json["opacity"] is JsonValue o && o.TryGetValue<double>(out var op)) s.Opacity = Math.Clamp(op, 0.6, 1.0);
         if (json["wantLoaderOn"] is JsonValue w && w.TryGetValue<bool>(out var want)) s.WantLoaderOn = want;
         if (json["sidebarCollapsed"] is JsonValue c && c.TryGetValue<bool>(out var collapsed)) s.SidebarCollapsed = collapsed;
@@ -60,6 +64,7 @@ public sealed class ManagerSettings
                 ["wantLoaderOn"] = WantLoaderOn,
                 ["marketplaceUrl"] = MarketplaceUrl,
                 ["sidebarCollapsed"] = SidebarCollapsed,
+                ["testBuildKey"] = TestBuildKey,
                 ["toldBans"] = new JsonArray(ToldBans.Select(id => (JsonNode?)id).ToArray()),
             });
         }

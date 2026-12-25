@@ -43,7 +43,7 @@ program wouldn't. Mods with code run inside the game, outside the sandbox.
 - **Modding guide**: how to write mods, readable in the window, with the guide and a ready-to-build starter project to
   save.
 - **Settings**: colour schemes, un-inject (the game goes back to normal, the loader stays so you can switch it
-  back on), and a full uninstall.
+  back on), and a full uninstall. Testers can unlock the test build here with its password.
 - **Mod creator**, **Kill game** and **Launch game** buttons, bottom right. The bottom of the sidebar shows whether the
   loader is on and the game is running.
 

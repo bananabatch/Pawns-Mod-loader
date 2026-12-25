@@ -10,7 +10,7 @@ namespace Pawns.Loader;
 /// <summary>Called once by the hook the installer adds to RocketFoundry.Content.dll.</summary>
 public static class Entry
 {
-    public const string Version = "1.5.2";
+    public const string Version = "1.5.3";
 
     /// <summary>The game version this loader was last tested with. Others are fine too; a difference is only noted in the log.</summary>
     const string TestedGameVersion = "0.8.17";

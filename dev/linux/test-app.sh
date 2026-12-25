@@ -1,7 +1,7 @@
 #!/bin/bash
 # Clicks through the installed Flatpak on a pretend screen and takes a picture after each step.
 # Run it as: xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh <steps file> <folder for the pictures>
-# Steps, one on each line: "click X Y", "drag X Y X Y", "key KEY", "type TEXT",
+# Steps, one on each line: "click X Y", "wheel X Y TIMES" (down), "drag X Y X Y", "key KEY", "type TEXT",
 #   "front" (the app's window), "size W H", "wait SECONDS", "shot NAME", "host COMMAND".
 set -u
 steps=$1; out=$2; mkdir -p "$out"
@@ -17,6 +17,7 @@ while read -r what rest; do
       set -- $rest; xdotool mousemove "$1" "$2" mousedown 1; sleep 0.3
       for i in 1 2 3 4 5 6 7 8 9 10; do xdotool mousemove $(( $1 + ($3 - $1) * i / 10 )) $(( $2 + ($4 - $2) * i / 10 )); sleep 0.1; done
       sleep 0.5; xdotool mouseup 1; sleep 1.5 ;;
+    wheel) set -- $rest; xdotool mousemove "$1" "$2" click --repeat "$3" 5; sleep 1.5 ;;
     front) xdotool search --name "Pawns Mod Loader" windowactivate; sleep 1 ;;
     size) size $rest ;;
     key) xdotool key $rest; sleep 1 ;;

@@ -22,6 +22,9 @@
     <color type="primary" scheme_preference="dark">#5c2e0b</color>
   </branding>
   <releases>
+    <release version="1.5.3" date="2026-12-25">
+      <description><p>Testers can unlock the test build in the Settings with its password.</p></description>
+    </release>
     <release version="1.5.2" date="2026-12-21">
       <description><p>A popup on the main menu says when your mods are off after a crash, and can restart the game with them.</p></description>
     </release>
