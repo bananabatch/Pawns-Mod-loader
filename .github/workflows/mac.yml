@@ -72,10 +72,22 @@ jobs:
         run: bash dev/mac/build-app.sh
       - uses: actions/upload-artifact@v4
         with: { name: mac-app, path: dist/*.dmg, if-no-files-found: error, compression-level: 0 }
+  # The same app on the macOS most people have and on the newest one.
+  try:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac-app, path: dist }
       - name: Try the app
         run: |
-          bash dev/mac/get-game.sh "$RUNNER_TEMP/game"
+          sw_vers; bash dev/mac/get-game.sh "$RUNNER_TEMP/game"
           bash dev/mac/test-app.sh dist/*.dmg "$RUNNER_TEMP/game/Rocket Foundry.app" pictures
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures, path: pictures, retention-days: 2, if-no-files-found: ignore }
+        with: { name: "pictures-${{ matrix.os }}", path: pictures, retention-days: 2, if-no-files-found: ignore }

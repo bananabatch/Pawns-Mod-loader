@@ -30,6 +30,31 @@ osascript -e 'tell application "System Events" to tell appearance preferences to
 p press "Mods"; shot 19-dark-mods; p press "Mod Marketplace"; sleep 2; shot 20-dark-market; p press "Home"; shot 21-dark-home
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'; sleep 1
 
+# the game's updater takes the app away for a moment, and then it is a new one
+mv "/Applications/Rocket Foundry.app" /Applications/away; sleep 6; mv /Applications/away "/Applications/Rocket Foundry.app"; sleep 4
+check "calm while the game is being replaced" '! "$RUNNER_TEMP/press" "Pawns Mod Loader" has "Something went wrong"'
+touch "/Applications/Rocket Foundry.app/Contents/Resources/Rocket Foundry.pck"; sleep 5
+check "it notices the update" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Loader needs a new copy"'
+p press "Settings"; shot 21a-game-updated; check "switching off is still possible" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Switch off"'
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "Launch game" > /dev/null & sleep 2; shot 21b-making-the-copy; sleep 30
+check "launching makes the copy again and starts it" 'running && "$RUNNER_TEMP/press" "Pawns Mod Loader" has "Loader on"'
+pkill -9 -f "PawnsModLoader/game"; sleep 4; open -a "Pawns Mod Loader"; sleep 1
+
+# files it saves, its menus and its colours
+key() { osascript -e "tell application \"System Events\" to key code $1"; sleep 2; }
+p press "Modding guide"
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "Save guide" > /dev/null & sleep 3; shot 21c-save-guide; key 36
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "Save starter project" > /dev/null & sleep 3; key 36
+check "the guide was saved" 'find ~/Documents ~/Desktop ~/Downloads ~ -maxdepth 1 -name "*modding guide*.md" | grep -q .'
+starter=$(find ~/Documents ~/Desktop ~/Downloads ~ -maxdepth 1 -name "MyMod starter*.zip" | head -1)
+check "the starter project was saved" '[ -n "$starter" ]'
+check "and points at the copy" 'unzip -p "$starter" "*/GameDir.props" | grep -q "PawnsModLoader/game/Rocket Foundry.app/Contents/Resources"'
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "Add a mod…" > /dev/null & sleep 3; shot 21d-add-a-mod; key 53
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "About Pawns Mod Loader" > /dev/null; sleep 2; shot 21e-about; osascript -e 'tell application "System Events" to keystroke "w" using command down'; sleep 1
+p press "Settings"; "$RUNNER_TEMP/press" "Pawns Mod Loader" press "Colours" > /dev/null & sleep 2; p press "Dark"; shot 21f-chose-dark
+check "the colours are kept" 'grep -q "\"theme\": \"dark\"" "$home/manager.json"'
+"$RUNNER_TEMP/press" "Pawns Mod Loader" press "Colours" > /dev/null & sleep 2; p press "Same as macOS"
+
 # opening a mod file, as a double click does
 mkdir -p opened && printf '{"id":"test.opened","name":"The opened mod","author":"Test","version":"1.0.0"}' > opened/mod.json && (cd opened && zip -q ../opened.spacemod mod.json)
 open -a "Pawns Mod Loader" opened.spacemod; sleep 4; p press "Mods"; shot 22-opened-a-file
