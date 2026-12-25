@@ -7,7 +7,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using AppKit;
+using Pawns.Install;
 
 namespace Pawns.Manager.Services;
 
@@ -56,11 +58,20 @@ public sealed partial class Game
 
     List<int> ProcessIds() => Look(3000).Where(p => IsMine(p.Path)).Select(p => p.Id).ToList();
 
-    public Process Launch()
+    /// <summary>Like a double click in the Finder. -n because the game and its copy count as the same app.</summary>
+    public Opening Launch()
     {
         seenAt = long.MinValue / 2;
-        // Like a double click in the Finder. -n because the game and its copy count as the same app.
-        return Process.Start(new ProcessStartInfo("/usr/bin/open", new[] { "-n", Injector.StartDir })) ?? throw new InvalidOperationException("macOS did not start the game");
+        string app = Injector.StartDir;
+        return new Opening(Task.Run(() => MacProgram.Run("/usr/bin/open", "-n", app)));
+    }
+
+    /// <summary>macOS is opening the game. When it has a question for the player, this takes until the answer.</summary>
+    public sealed class Opening(Task<int> open) : IDisposable
+    {
+        public bool HasExited => open.IsCompleted;
+        public int ExitCode => open.GetAwaiter().GetResult();
+        public void Dispose() { }
     }
 
     int KillProcesses()

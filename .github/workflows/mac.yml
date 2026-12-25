@@ -21,7 +21,6 @@ jobs:
         if: always()
         with: { name: facts, path: results, retention-days: 2, if-no-files-found: ignore }
   loader:
-    if: "!contains(github.event.head_commit.message, '[open]')"
     runs-on: macos-15
     timeout-minutes: 30
     steps:
@@ -73,12 +72,28 @@ jobs:
         run: bash dev/mac/build-app.sh
       - uses: actions/upload-artifact@v4
         with: { name: mac-app, path: dist/*.dmg, if-no-files-found: error, compression-level: 0 }
-  # The same app on the macOS most people have and on the newest one.
+  # The app the way a player gets it: downloaded, so macOS stops it the first time. xcode-27 is the Mac with macOS 27.
+  open:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26, xcode-27] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: mac-app, path: dist }
+      - run: bash dev/mac/open-download.sh dist/*.dmg pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "open-${{ matrix.os }}", path: pictures, retention-days: 2, if-no-files-found: ignore }
+  # The app with the game beside it, on three versions of macOS.
   try:
     needs: app
     strategy:
       fail-fast: false
-      matrix: { os: [macos-15, macos-26] }
+      matrix: { os: [macos-15, macos-26, xcode-27] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:

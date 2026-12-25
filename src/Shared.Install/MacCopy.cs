@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -35,7 +34,7 @@ public sealed class MacCopy
     public MacCopy(string dir) => App = FindApp(dir) ?? throw new DirectoryNotFoundException($"No Rocket Foundry app in \"{dir}\".");
 
     /// <summary>The copy, or null when there is none.</summary>
-    public string? Copy => LoaderFiles.ReadJson(Note)["app"]?.GetValue<string>() is { } name && Path.Combine(Folder, name) is var app && DataIn(app) != null ? app : null;
+    public string? Copy => Noted("app") is { } name && Path.Combine(Folder, name) is var app && DataIn(app) != null ? app : null;
 
     /// <summary>The copy's data folder. Without a copy it is the game's own, which is only ever read. While the game is being
     /// updated or was moved away there may be nothing at that place.</summary>
@@ -48,7 +47,7 @@ public sealed class MacCopy
     public bool WasMade => Directory.Exists(Folder);
 
     /// <summary>There is a copy, and the game it was made from hasn't been updated since.</summary>
-    public bool IsCurrent => Copy != null && Mark(App) is { } mark && LoaderFiles.ReadJson(Note)["madeFrom"]?.GetValue<string>() == mark;
+    public bool IsCurrent => Copy != null && Mark(App) is { } mark && Noted("madeFrom") == mark;
 
     public static bool IsCopy(string path) => Path.GetFullPath(path) is var full
         && (full.StartsWith(Folder + "/", StringComparison.Ordinal) || full.StartsWith(Real(Folder) + "/", StringComparison.Ordinal));
@@ -91,20 +90,20 @@ public sealed class MacCopy
         try
         {
             Delete(Unfinished);
-            if (Run("/bin/cp", "-c", "-R", App, Unfinished) != 0)
+            if (MacProgram.Run("/bin/cp", "-c", "-R", App, Unfinished) != 0)
             {
                 // Another disk, or one that can't share files: a real copy.
                 Delete(Unfinished);
-                if (Run("/bin/cp", "-R", App, Unfinished) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
+                if (MacProgram.Run("/bin/cp", "-R", App, Unfinished) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
             }
             if (new DirectoryInfo(Unfinished).LinkTarget != null) throw new IOException("Rocket Foundry could not be copied, because it is only a link to another place.");
 
             // The copy starts without macOS asking about a download, so it has to be exactly what its makers signed.
-            if (Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", FromApple, Unfinished) != 0)
+            if (MacProgram.Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", FromApple, Unfinished) != 0)
                 throw new InvalidOperationException("The files of this Rocket Foundry aren't the way its makers signed them. If it is being updated right now, wait a moment and try again. Otherwise something changed them, or the download is damaged: download the game again.");
             report("Copied the game");
             change(DataIn(Unfinished)!);
-            Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // last, because the loader's own files bring it along too
+            MacProgram.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // last, because the loader's own files bring it along too
 
             Clear(keepUnfinished: true);
             string name = AppName + ".app";
@@ -148,15 +147,8 @@ public sealed class MacCopy
         else if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
     }
 
-    static int Run(string program, params string[] args)
-    {
-        using var process = Process.Start(new ProcessStartInfo(program, args) { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        process.OutputDataReceived += (_, _) => { };
-        process.BeginOutputReadLine();
-        process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        return process.ExitCode;
-    }
+    /// <summary>What the note says about the copy, or null.</summary>
+    static string? Noted(string key) => LoaderFiles.ReadJson(Note)[key] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
 
     /// <summary>The path without any links in it, as macOS gives it for a running program.</summary>
     static string Real(string path)

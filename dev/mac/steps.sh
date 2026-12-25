@@ -70,5 +70,12 @@ for page in Home Mods "Mod Marketplace" "Modding guide" Settings; do p press "$p
 p press "Uninstall"; sleep 2; shot 26-uninstalled
 p press "OK"; sleep 3
 check "it closed itself after uninstalling" '! pgrep -x PawnsModLoader > /dev/null'
-check "nothing of it is left" '[ ! -d "$home" ]'
+check "nothing of it is left" '[ ! -d "$home" ] && [ ! -e ~/Library/Logs/PawnsModLoader.log ]'
 check "the player's game is still untouched" 'codesign --verify --deep --strict "/Applications/Rocket Foundry.app"'
+
+# the game in a place nobody would look: only the Mac's own search knows it
+mkdir -p ~/Stuff && mv "/Applications/Rocket Foundry.app" ~/Stuff/ && mdimport ~/Stuff/*.app; sleep 8
+if mdfind "kMDItemFSName == 'Rocket Foundry*.app'" | grep -q /Stuff/; then
+  open -a "Pawns Mod Loader"; sleep 12; shot 27-game-elsewhere
+  check "it finds the game with the Mac's search" 'grep -q "/Stuff/Rocket Foundry.app" "$home/manager.json"'; pkill -x PawnsModLoader
+else echo "      (this Mac's search is off, so finding the game with it wasn't tried)"; fi

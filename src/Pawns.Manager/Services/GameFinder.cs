@@ -37,13 +37,10 @@ public static class GameFinder
     }
 
     /// <summary>Asks a Mac's own search for the game's app.</summary>
-    static List<string> Spotlight()
-    {
-        var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/mdfind", new[] { "kMDItemContentType == 'com.apple.application-bundle' && kMDItemFSName == 'Rocket Foundry*.app'" }) { RedirectStandardOutput = true };
-        using var search = System.Diagnostics.Process.Start(info)!;
-        return search.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+    static List<string> Spotlight() =>
+        Pawns.Install.MacProgram.Read("/usr/bin/mdfind", "kMDItemContentType == 'com.apple.application-bundle' && kMDItemFSName == 'Rocket Foundry*.app'")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Where(app => !app.Contains("/.Trash/")).Select(Game.Validate).OfType<string>().ToList();
-    }
 
     static IEnumerable<(string Root, int Depth)> Places()
     {

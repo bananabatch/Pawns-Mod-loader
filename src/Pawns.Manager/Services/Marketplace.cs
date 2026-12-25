@@ -34,6 +34,8 @@ public static class Marketplace
     const long MaxDownload = 256L * 1024 * 1024;
     static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
+    // The requests start on another thread. On a Mac .NET asks for the network's proxy before it goes on, and with a proxy that
+    // doesn't answer the window would stand still.
     static Marketplace() => http.DefaultRequestHeaders.UserAgent.ParseAdd("PawnsModLoader/0.1");
 
     public sealed record Listing(string Id, string Name, string Author, string Version, string Description,
@@ -79,14 +81,14 @@ public static class Marketplace
     static async Task<JsonObject> Read(string url)
     {
         RequireHttps(url);
-        return JsonNode.Parse(await http.GetStringAsync(url)) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
+        return JsonNode.Parse(await Task.Run(() => http.GetStringAsync(url))) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
     }
 
     /// <summary>A mod's picture from the list, or null when it can't be had.</summary>
     public static async Task<byte[]?> Picture(string? url)
     {
         if (url == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || !IsAllowed(uri)) return null;
-        try { return await http.GetByteArrayAsync(uri); }
+        try { return await Task.Run(() => http.GetByteArrayAsync(uri)); }
         catch { return null; }   // the initials stay when it can't load
     }
 
@@ -96,7 +98,7 @@ public static class Marketplace
     public static async Task<string> Download(Listing listing)
     {
         RequireHttps(listing.Download);
-        using var response = await http.GetAsync(listing.Download, HttpCompletionOption.ResponseHeadersRead);
+        using var response = await Task.Run(() => http.GetAsync(listing.Download, HttpCompletionOption.ResponseHeadersRead));
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > MaxDownload) throw new InvalidDataException("the download is too large");
 

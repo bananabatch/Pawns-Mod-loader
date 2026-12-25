@@ -35,9 +35,20 @@ public static partial class Shell
     public static void Init()
     {
         Settings = ManagerSettings.Load();
-        string? dir = Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? GameFinder.Nearby();
-        if (dir != null) SetGame(dir);
+        if (!OperatingSystem.IsMacOS())
+        {
+            if (InKnownPlaces() is { } dir) SetGame(dir);
+            return;
+        }
+        // macOS may first ask the player whether this app may look into a folder. The window shouldn't wait for that answer.
+        looking = Task.Run(InKnownPlaces);
+        if (((IAsyncResult)looking).AsyncWaitHandle.WaitOne(500) && looking.IsCompletedSuccessfully && looking.Result is { } found) SetGame(found);
     }
+
+    /// <summary>On a Mac: the look at the known places that Init started.</summary>
+    static Task<string?>? looking;
+
+    static string? InKnownPlaces() => Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? GameFinder.Nearby();
 
     /// <summary>A newer version of this program and the page to get it from, once the marketplace has said so.</summary>
     public static (string Version, string Page)? NewerLoader { get; private set; }
@@ -105,13 +116,17 @@ public static partial class Shell
         Searching = true;
         NotifyChanged();
         string? dir = null;
-        try { dir = await Task.Run(() => GameFinder.Everywhere(TimeSpan.FromSeconds(20))); }
+        try { if (looking != null) dir = await looking; }
+        catch { }
+        looking = null;
+        try { dir ??= await Task.Run(() => GameFinder.Everywhere(TimeSpan.FromSeconds(20))); }
         catch { }   // not finding it is fine: the window says how to choose the folder
         Searching = false;
         if (dir != null && Game == null)
         {
+            bool known = dir == Settings.GameDir;
             SetGame(dir);
-            Toast((OperatingSystem.IsMacOS() ? "Found Rocket Foundry: " : "Found Rocket Foundry in ") + dir);
+            if (!known) Toast((OperatingSystem.IsMacOS() ? "Found Rocket Foundry: " : "Found Rocket Foundry in ") + dir);
         }
         NotifyChanged();
     }

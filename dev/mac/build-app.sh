@@ -17,5 +17,38 @@ cp "$runtime/LICENSE.TXT" "$licenses/dotnet LICENSE.txt"; cp "$runtime/THIRD-PAR
 codesign --force --deep --sign - "$target"
 codesign --verify --deep --strict "$target"
 ln -s /Applications build/mac/Applications
-hdiutil create -quiet -volname "Pawns Mod Loader" -srcfolder build/mac -ov -format UDZO "dist/PawnsModLoader-$version-mac.dmg"
+
+# The .dmg's window shows where to drag the app and what to do about macOS's first warning. The Finder writes that down in
+# the disk itself, so it is made as one that can be changed, arranged, and packed after that.
+mkdir build/mac/.background
+swift dev/mac/dmg-picture.swift build/mac/.background/picture.tiff
+hdiutil create -quiet -volname "Pawns Mod Loader" -srcfolder build/mac -ov -format UDRW build/open.dmg
+hdiutil attach -quiet -readwrite -noverify -noautoopen build/open.dmg
+osascript <<'END'
+with timeout of 120 seconds
+  tell application "Finder" to tell disk "Pawns Mod Loader"
+    open
+    set theWindow to container window
+    set current view of theWindow to icon view
+    set toolbar visible of theWindow to false
+    set statusbar visible of theWindow to false
+    set bounds of theWindow to {200, 120, 860, 600}
+    set how to icon view options of theWindow
+    set arrangement of how to not arranged
+    set icon size of how to 112
+    set text size of how to 13
+    set background picture of how to file ".background:picture.tiff"
+    set position of item "Pawns Mod Loader.app" to {170, 150}
+    set position of item "Applications" to {490, 150}
+    update without registering applications
+    delay 3
+    close
+  end tell
+end timeout
+END
+sync; sleep 3
+[ -s "/Volumes/Pawns Mod Loader/.DS_Store" ] || { echo "the Finder didn't write down how the window looks"; exit 1; }
+rm -rf "/Volumes/Pawns Mod Loader/.fseventsd"
+hdiutil detach -quiet "/Volumes/Pawns Mod Loader" || { sleep 5; hdiutil detach -force "/Volumes/Pawns Mod Loader"; }
+hdiutil convert -quiet build/open.dmg -format UDZO -imagekey zlib-level=9 -ov -o "dist/PawnsModLoader-$version-mac.dmg"
 ls -l dist/*.dmg; find "$target" -maxdepth 3 | head -30

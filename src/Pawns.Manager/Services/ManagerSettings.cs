@@ -16,6 +16,8 @@ public sealed class ManagerSettings
 {
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PawnsModLoader");
     static string FilePath => Path.Combine(Folder, "manager.json");
+    /// <summary>What the Mac app writes down about its starts, where Macs keep such files.</summary>
+    public static string MacLog => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Logs", "PawnsModLoader.log");
 
     public string GameDir { get; set; } = "";
     public string Theme { get; set; } = "graphite";
@@ -72,6 +74,7 @@ public sealed class ManagerSettings
     public static void DeleteAll()
     {
         try { if (Directory.Exists(Folder)) Directory.Delete(Folder, recursive: true); } catch { }
+        try { if (OperatingSystem.IsMacOS()) File.Delete(MacLog); } catch { }
     }
 
     static string? Str(JsonObject json, string key) =>
