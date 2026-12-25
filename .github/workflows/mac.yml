@@ -8,18 +8,46 @@ concurrency:
   group: mac
   cancel-in-progress: true
 jobs:
+  # What is known about the untouched game, for when a new version behaves differently.
   facts:
     if: contains(github.event.head_commit.message, '[facts]')
     runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Get the game
-        run: |
-          mkdir -p "$RUNNER_TEMP/game"
-          curl -sSfL -o "$RUNNER_TEMP/game.zip" https://api.rocketfoundry.net/download/macos
-          ditto -x -k "$RUNNER_TEMP/game.zip" "$RUNNER_TEMP/game" && rm "$RUNNER_TEMP/game.zip"
+      - run: bash dev/mac/get-game.sh "$RUNNER_TEMP/game"
       - run: bash dev/mac/facts.sh "$RUNNER_TEMP/game/Rocket Foundry.app" results
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: facts, path: results, retention-days: 2, if-no-files-found: ignore }
+  loader:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: built
+        with:
+          path: src/Pawns.Loader/bin/Release/net9.0
+          key: mac-loader-${{ hashFiles('src/Pawns.Loader/**', 'src/Shared/**', 'src/GameReferences.props', 'Directory.Build.props') }}
+      # The loader is built against the game's own files, which are not in this repository.
+      - name: Get the game
+        if: steps.built.outputs.cache-hit != 'true' || contains(github.event.head_commit.message, '[game]')
+        run: bash dev/mac/get-game.sh "$RUNNER_TEMP/game"
+      - name: Build the loader
+        if: steps.built.outputs.cache-hit != 'true'
+        run: dotnet build src/Pawns.Loader -c Release --nologo "-p:GameDir=$RUNNER_TEMP/game/Rocket Foundry.app/"
+      - name: Try it in the game
+        if: contains(github.event.head_commit.message, '[game]')
+        run: |
+          dotnet build src/Pawns.Installer -c Release --nologo -v q
+          mkdir -p mods
+          curl -sSf https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/mods.json | python3 -c '
+          import json,sys,subprocess
+          for i,m in enumerate(x for x in json.load(sys.stdin)["mods"] if x.get("kind")=="code"):
+              url=m["download"] if m["download"].startswith("https") else "https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/"+m["download"]
+              subprocess.run(["curl","-sSfL","-o",f"mods/{i}.spacemod",url],check=True)'
+          bash dev/mac/try-loader.sh "$RUNNER_TEMP/game/Rocket Foundry.app" mods results
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[game]')
+        with: { name: game-test, retention-days: 2, path: results, if-no-files-found: ignore }

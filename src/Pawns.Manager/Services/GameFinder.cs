@@ -33,13 +33,30 @@ public static class GameFinder
             if (found.Count > 0) return Newest(found);
             if (DateTime.UtcNow > end) return null;
         }
-        return null;
+        return OperatingSystem.IsMacOS() && Spotlight() is { Count: > 0 } known ? Newest(known) : null;
+    }
+
+    /// <summary>Asks a Mac's own search for the game's app.</summary>
+    static List<string> Spotlight()
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("/usr/bin/mdfind", new[] { "kMDItemContentType == 'com.apple.application-bundle' && kMDItemFSName == 'Rocket Foundry*.app'" }) { RedirectStandardOutput = true };
+        using var search = System.Diagnostics.Process.Start(info)!;
+        return search.StandardOutput.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Where(app => !app.Contains("/.Trash/")).Select(Game.Validate).OfType<string>().ToList();
     }
 
     static IEnumerable<(string Root, int Depth)> Places()
     {
         static string Special(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
         string home = Special(Environment.SpecialFolder.UserProfile);
+        if (OperatingSystem.IsMacOS())
+        {
+            // Not Downloads, Desktop or Documents: macOS asks the player about each of them. Spotlight knows what is in there.
+            yield return ("/Applications", 2);
+            yield return (Path.Combine(home, "Applications"), 2);
+            yield return (Path.Combine(home, "Games"), 3);
+            yield break;
+        }
         yield return (Path.Combine(home, "Downloads"), 3);
         yield return (Special(Environment.SpecialFolder.DesktopDirectory), 3);
         yield return (Special(Environment.SpecialFolder.MyDocuments), 3);
@@ -87,7 +104,7 @@ public static class GameFinder
                 try
                 {
                     if (File.Exists(Path.Combine(dir, Game.ExeName)) && Game.Validate(dir) is { } game) { found.Add(game); continue; }
-                    if (d < depth) next.AddRange(Directory.EnumerateDirectories(dir, "*", options).Where(Worthwhile));
+                    if (d < depth && !dir.EndsWith(".app")) next.AddRange(Directory.EnumerateDirectories(dir, "*", options).Where(Worthwhile));
                 }
                 catch { }   // a folder that can't be read is no reason to stop
             }

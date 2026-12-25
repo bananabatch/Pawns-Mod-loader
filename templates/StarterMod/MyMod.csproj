@@ -20,6 +20,7 @@
   <PropertyGroup>
     <GameData>$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_windows_x86_64\</GameData>
     <GameData Condition="!Exists('$(GameData)')">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_linuxbsd_x86_64\</GameData>
+    <GameData Condition="!Exists('$(GameData)')">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))data_RocketFoundry_macos_arm64\</GameData>
     <LoaderDir>$(GameData)PawnsModLoader\</LoaderDir>
   </PropertyGroup>
 

@@ -10,7 +10,7 @@ namespace Pawns.Shared;
 
 /// <summary>
 /// Files the manager and the in-game loader use to talk to each other. All live in the game's
-/// data_RocketFoundry_*/PawnsModLoader/ folder:
+/// data_RocketFoundry_*/PawnsModLoader/ folder, or on a Mac in ~/Library/Application Support/PawnsModLoader/loader/:
 ///   settings.json   written by the manager: which code mods are approved (by code hash) or switched off,
 ///                   which mods the marketplace banned, theme
 ///   status.json     written by the loader each launch: which code mods loaded or failed, and why
@@ -21,10 +21,15 @@ public static class LoaderFiles
 {
     public const string FolderName = "PawnsModLoader";
 
-    public static string Settings(string loaderDir) => Path.Combine(loaderDir, "settings.json");
-    public static string Status(string loaderDir) => Path.Combine(loaderDir, "status.json");
-    public static string Starting(string loaderDir) => Path.Combine(loaderDir, "starting.json");
-    public static string Commands(string loaderDir) => Path.Combine(loaderDir, "commands");
+    /// <summary>Where the files that change are. A Mac doesn't like it when files inside an app change, so there they are outside it.</summary>
+    public static string Home(string loaderDir) => OperatingSystem.IsMacOS() ? MacHome : loaderDir;
+
+    public static string MacHome => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", FolderName, "loader");
+
+    public static string Settings(string loaderDir) => Path.Combine(Home(loaderDir), "settings.json");
+    public static string Status(string loaderDir) => Path.Combine(Home(loaderDir), "status.json");
+    public static string Starting(string loaderDir) => Path.Combine(Home(loaderDir), "starting.json");
+    public static string Commands(string loaderDir) => Path.Combine(Home(loaderDir), "commands");
 
     /// <summary>The game's user:// folder, worked out without Godot.</summary>
     public static string GameUserData()

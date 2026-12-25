@@ -22,6 +22,7 @@ static class Log
         filePath = Path.Combine(directory, "loader.log");
         try
         {
+            Directory.CreateDirectory(directory);
             // Keep one previous session for troubleshooting.
             if (File.Exists(filePath)) File.Copy(filePath, filePath + ".previous", overwrite: true);
             File.WriteAllText(filePath, "");

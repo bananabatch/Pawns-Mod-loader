@@ -60,7 +60,8 @@ static class SafeModeNotice
     {
         Log.Info("Safe mode: restarting with code mods");
         StartGuard.Finished();
-        OS.SetRestartOnExit(true, OS.GetCmdlineArgs());
+        if (OperatingSystem.IsMacOS()) MacApp.OpenAgainAfterQuit();
+        else OS.SetRestartOnExit(true, OS.GetCmdlineArgs());
         if (Bootstrap.Instance is { } game) game.RequestQuit();
         else menu.GetTree().Quit();
     }

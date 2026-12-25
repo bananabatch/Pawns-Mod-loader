@@ -71,7 +71,9 @@ static class Commands
                 tree!.ChangeSceneToFile(ModsScene);
                 break;
             case "quit":
-                tree!.Quit();
+                // On a Mac the game has its own way out, because Godot's crashes there.
+                if (OperatingSystem.IsMacOS() && RocketFoundry.Engine.Bootstrap.Instance is { } game) game.RequestQuit();
+                else tree!.Quit();
                 break;
             default:
                 Log.Warn("Unknown manager command: " + command);
@@ -84,7 +86,7 @@ static class Commands
     {
         if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             name = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        string dir = Path.Combine(Entry.LoaderDir, "screenshots");
+        string dir = Path.Combine(LoaderFiles.Home(Entry.LoaderDir), "screenshots");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, name + ".png");
         tree!.Root.GetViewport().GetTexture().GetImage().SavePng(path);

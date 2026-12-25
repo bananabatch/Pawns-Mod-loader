@@ -8,6 +8,7 @@
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildThisFileDirectory)..\..\</GameDir>
     <GameDataDir>$(GameDir)data_RocketFoundry_windows_x86_64\</GameDataDir>
     <GameDataDir Condition="!Exists('$(GameDataDir)')">$(GameDir)data_RocketFoundry_linuxbsd_x86_64\</GameDataDir>
+    <GameDataDir Condition="!Exists('$(GameDataDir)')">$(GameDir)Contents\Resources\data_RocketFoundry_macos_arm64\</GameDataDir>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="GodotSharp"><HintPath>$(GameDataDir)GodotSharp.dll</HintPath><Private>false</Private></Reference>

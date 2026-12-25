@@ -21,6 +21,8 @@ namespace Pawns.Install;
 ///   Inject   hook on; loader files copied in
 ///   Eject    hook off (original restored); loader files kept, so it can be switched back on
 ///   Remove   hook off and loader files deleted
+///
+/// On a Mac all of this happens to a copy of the game, see <see cref="MacCopy"/>.
 /// </summary>
 public sealed class Injector
 {
@@ -32,22 +34,32 @@ public sealed class Injector
     public const string LoaderDll = "Pawns.Loader.dll";
     const string EntryType = "Pawns.Loader.Entry";
 
-    public string DataDir { get; }
+    readonly string dataDir = "";
+    readonly MacCopy? mac;
+
+    public string DataDir => mac?.DataDir ?? dataDir;
     public Action<string> Report { get; set; } = _ => { };
 
-    public Injector(string gameOrDataDir) => DataDir = FindDataDir(gameOrDataDir);
+    public Injector(string gameOrDataDir)
+    {
+        if (OperatingSystem.IsMacOS()) mac = new MacCopy(gameOrDataDir);
+        else dataDir = FindDataDir(gameOrDataDir);
+    }
 
     string Target => Path.Combine(DataDir, TargetDll);
     string Backup => Target + BackupSuffix;
     public string LoaderDir => Path.Combine(DataDir, LoaderFolder);
-    public string GameDir => Path.GetDirectoryName(DataDir)!;
+    /// <summary>The game's folder. On a Mac, the player's own Rocket Foundry.app.</summary>
+    public string GameDir => mac?.App ?? Path.GetDirectoryName(DataDir)!;
+    /// <summary>What to start: the game's folder, or on a Mac the copy with the loader while it is on.</summary>
+    public string StartDir => mac != null && IsHooked ? mac.Copy! : GameDir;
 
-    public bool IsHooked => IsPatched(Target);
-    public bool HasLoaderFiles => File.Exists(Path.Combine(LoaderDir, LoaderDll));
+    public bool IsHooked => (mac == null || mac.IsCurrent) && IsPatched(Target);
+    public bool HasLoaderFiles => mac?.WasMade ?? File.Exists(Path.Combine(LoaderDir, LoaderDll));
 
     /// <summary>Whether the game is open. The Linux manager replaces this, because a Flatpak can't see the game itself.</summary>
     public static Func<bool> IsGameRunning { get; set; } =
-        () => Process.GetProcessesByName(OperatingSystem.IsLinux() ? "RocketFoundry.x86_64" : "RocketFoundry").Length > 0;
+        () => Process.GetProcessesByName(OperatingSystem.IsMacOS() ? "Rocket Foundry" : OperatingSystem.IsLinux() ? "RocketFoundry.x86_64" : "RocketFoundry").Length > 0;
 
     public static string FindDataDir(string dir)
     {
@@ -66,16 +78,19 @@ public sealed class Injector
         {
             if (!File.Exists(Path.Combine(loaderSource, LoaderDll)))
                 throw new FileNotFoundException($"{LoaderDll} not found in \"{loaderSource}\"");
-            Directory.CreateDirectory(LoaderDir);
-            foreach (string file in Directory.GetFiles(loaderSource))
+            if (mac != null)
             {
-                string name = Path.GetFileName(file);
-                if (name is "settings.json" or "status.json" || name.StartsWith("loader.log")) continue;
-                File.Copy(file, Path.Combine(LoaderDir, name), overwrite: true);
+                mac.Make((original, copy) =>
+                {
+                    CopyLoader(loaderSource, Path.Combine(copy, LoaderFolder));
+                    PatchFrom(Path.Combine(original, TargetDll), Path.Combine(copy, TargetDll));
+                }, Report);
+                Report("Hook on");
+                return;
             }
-            Report($"Copied loader files to {LoaderFolder}/");
+            CopyLoader(loaderSource, LoaderDir);
         }
-        else if (!HasLoaderFiles)
+        else if (mac != null || !HasLoaderFiles)
         {
             throw new InvalidOperationException("The loader files are missing; reinstall Pawns Mod Loader.");
         }
@@ -95,10 +110,28 @@ public sealed class Injector
         Report("Hook on");
     }
 
+    void CopyLoader(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (string file in Directory.GetFiles(source))
+        {
+            string name = Path.GetFileName(file);
+            if (name is "settings.json" or "status.json" || name.StartsWith("loader.log")) continue;
+            File.Copy(file, Path.Combine(target, name), overwrite: true);
+        }
+        Report($"Copied loader files to {LoaderFolder}/");
+    }
+
     /// <summary>Turn the hook off but keep the loader files, so it can be switched back on.</summary>
     public void Eject()
     {
         RequireGameClosed();
+        if (mac != null)
+        {
+            mac.Clear();
+            Report("Hook off");
+            return;
+        }
         Restore(Path.Combine(DataDir, LegacyTargetDll));
         Restore(Target);
         Report("Hook off");
@@ -123,7 +156,8 @@ public sealed class Injector
     public void Remove()
     {
         Eject();
-        if (Directory.Exists(LoaderDir))
+        mac?.Remove();
+        if (mac == null && Directory.Exists(LoaderDir))
         {
             Directory.Delete(LoaderDir, recursive: true);
             Report($"Removed {LoaderFolder}/");

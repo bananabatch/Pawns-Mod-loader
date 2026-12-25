@@ -10,12 +10,14 @@ using Pawns.Shared;
 
 namespace Pawns.Manager.Services;
 
-/// <summary>Finds the game, and starts, stops and talks to it. How to do that on each system is in Game.Windows.cs and Game.Linux.cs.</summary>
+/// <summary>Finds the game, and starts, stops and talks to it. How to do that on each system is in Game.Windows.cs, Game.Linux.cs and Game.Mac.cs.</summary>
 public sealed partial class Game
 {
     public string GameDir { get; }
     public Injector Injector { get; }
     public string ExePath => Path.Combine(GameDir, ExeName);
+    /// <summary>The folder a mod project builds against: it has the data folder and, once the loader was switched on, the loader in it.</summary>
+    public string BuildDir => Path.GetDirectoryName(Injector.DataDir)!;
     public string ModsRoot => ModInstaller.DefaultModsRoot;
 
     public Game(string gameDir)

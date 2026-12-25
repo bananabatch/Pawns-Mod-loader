@@ -13,6 +13,8 @@ namespace Pawns.Shared;
 public static class GameVersion
 {
     static readonly byte[] Key = Encoding.ASCII.GetBytes("application/config/version");
+    /// <summary>Beside the game, or inside the app on a Mac. The loader looks from the folder the pack is in.</summary>
+    static readonly string[] Packs = { "RocketFoundry.pck", "Rocket Foundry.pck", Path.Combine("Contents", "Resources", "Rocket Foundry.pck") };
     static (string Path, DateTime Written, string? Version) last;
 
     /// <summary>The version, or null if the file isn't there or is laid out in a way this doesn't know.</summary>
@@ -20,8 +22,8 @@ public static class GameVersion
     {
         try
         {
-            string path = Path.Combine(gameDir, "RocketFoundry.pck");
-            if (!File.Exists(path)) return null;
+            string? path = Packs.Select(p => Path.Combine(gameDir, p)).FirstOrDefault(File.Exists);
+            if (path == null) return null;
             DateTime written = File.GetLastWriteTimeUtc(path);
             if (last.Path == path && last.Written == written) return last.Version;
             string? version = FromSettings(ProjectSettings(path));

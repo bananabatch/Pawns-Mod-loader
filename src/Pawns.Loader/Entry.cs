@@ -13,7 +13,7 @@ public static class Entry
     public const string Version = "1.5.2";
 
     /// <summary>The game version this loader was last tested with. Others are fine too; a difference is only noted in the log.</summary>
-    const string TestedGameVersion = "0.8.17";
+    const string TestedGameVersion = "0.8.20";
 
     static int booted;
     internal static string LoaderDir { get; private set; } = "";
@@ -33,7 +33,7 @@ public static class Entry
 
         LoaderDir = Path.GetDirectoryName(typeof(Entry).Assembly.Location)!;
         GameContext = AssemblyLoadContext.GetLoadContext(typeof(Entry).Assembly) ?? AssemblyLoadContext.Default;
-        Log.Start(LoaderDir);
+        Log.Start(LoaderFiles.Home(LoaderDir));
         Log.Info($"Pawns Mod Loader {Version} booting (game data folder: {LoaderDir})");
 
         // Must come before anything that uses Harmony: the game's context does not know where 0Harmony.dll is.

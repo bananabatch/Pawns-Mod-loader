@@ -26,6 +26,8 @@ static class GamePatches
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.CrashReporting"), "OnCleanQuit"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.DesktopRenderer"), "SwitchToOpenGL"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(typeof(SavegameStore), nameof(SavegameStore.LoadProgramLaunch)), postfix: nameof(LoadLaunchPostfix));
+        if (OperatingSystem.IsMacOS())
+            Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.DesktopUpdater"), "Unavailable"), postfix: nameof(UpdatePostfix));
     }
 
     /// <summary>
@@ -56,6 +58,16 @@ static class GamePatches
         {
             Log.Error("Could not check the world's launch copy: " + e.Message);
         }
+    }
+
+    /// <summary>
+    /// On a Mac this game is the copy with the loader. Updating the copy would leave the player's own game old, so the
+    /// update popup says where to do it instead of offering to.
+    /// </summary>
+    static void UpdatePostfix(ref string? __result)
+    {
+        if (string.IsNullOrEmpty(__result))
+            __result = "This is the copy with your mods. Quit it and update your normal Rocket Foundry app. The next start from Pawns Mod Loader then uses the new version.";
     }
 
     /// <summary>Closing the game while it is still starting isn't a crash, and neither is the game starting itself again with OpenGL.</summary>

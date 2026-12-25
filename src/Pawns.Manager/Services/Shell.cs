@@ -13,7 +13,7 @@ namespace Pawns.Manager.Services;
 public enum LoaderState { NoGame, NotInstalled, Off, On, RemovedByUpdate, Outdated }
 
 /// <summary>Shared state and the actions the pages run. Pages refresh when <see cref="Changed"/> fires.
-/// What differs per system is in Shell.Windows.cs and Shell.Linux.cs.</summary>
+/// What differs per system is in Shell.Windows.cs, Shell.Linux.cs and Shell.Mac.cs.</summary>
 public static partial class Shell
 {
     public static ManagerSettings Settings { get; private set; } = new();
@@ -77,7 +77,7 @@ public static partial class Shell
     /// <summary>Writes the bans where the loader reads them, so they also count when the game is started without the manager.</summary>
     static void KeepBans()
     {
-        if (bans == null || Game == null || !Directory.Exists(Game.Injector.LoaderDir)) return;
+        if (bans == null || Game == null || !Directory.Exists(LoaderFiles.Home(Game.Injector.LoaderDir))) return;
         // After a game update KeepChoices still has to put the allowed mods back; a new file here would be in its way.
         if (!File.Exists(LoaderFiles.Settings(Game.Injector.LoaderDir)) && File.Exists(KeptChoices)) return;
         try
@@ -164,7 +164,7 @@ public static partial class Shell
             }
             else if (Settings.WantLoaderOn && File.Exists(kept) && !Game.IsRunning)
             {
-                Directory.CreateDirectory(Game.Injector.LoaderDir);
+                Directory.CreateDirectory(LoaderFiles.Home(Game.Injector.LoaderDir));
                 File.Copy(kept, live);
             }
         }
@@ -307,7 +307,7 @@ public static partial class Shell
         var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
         settings.Approve(package.Id, hash);
         settings.SetDisabled(package.Id, false);
-        Directory.CreateDirectory(Game.Injector.LoaderDir);
+        Directory.CreateDirectory(LoaderFiles.Home(Game.Injector.LoaderDir));
         settings.Save(Game.Injector.LoaderDir);
         Toast(Game.IsRunning ? $"{package.Name} is allowed. Restart the game to run it." : $"{package.Name} is allowed.");
         NotifyChanged();
@@ -347,7 +347,7 @@ public static partial class Shell
         if (!RequireGame()) return;
         var settings = LoaderSettings.Load(Game!.Injector.LoaderDir);
         settings.SetDisabled(item.Id, !on);
-        Directory.CreateDirectory(Game.Injector.LoaderDir);
+        Directory.CreateDirectory(LoaderFiles.Home(Game.Injector.LoaderDir));
         settings.Save(Game.Injector.LoaderDir);
         if (Game.IsRunning) Toast($"{item.Name} will be {(on ? "on" : "off")} after the game restarts.");
         NotifyChanged();
@@ -395,6 +395,7 @@ public static partial class Shell
                 Game.Focus();
                 return;
             }
+            if (!CopyIsReady()) return;
             using var process = Game.Launch();
             Toast(Loader is LoaderState.On or LoaderState.Outdated
                 ? "Starting Rocket Foundry…"
@@ -418,7 +419,7 @@ public static partial class Shell
     public static async Task OpenModCreator()
     {
         if (!RequireGame()) return;
-        bool loaderOn = Loader is LoaderState.On or LoaderState.Outdated;
+        bool loaderOn = Loader is LoaderState.On or LoaderState.Outdated || (OperatingSystem.IsMacOS() && Loader == LoaderState.RemovedByUpdate);
         try
         {
             if (Game!.IsRunning)
@@ -438,6 +439,7 @@ public static partial class Shell
                 return;
             }
 
+            if (!CopyIsReady()) return;
             using var process = Game.Launch();
             if (!loaderOn)
             {
@@ -466,6 +468,10 @@ public static partial class Shell
     }
 
     // ---- Guards ---------------------------------------------------------------------------------------
+
+    /// <summary>On a Mac the loader runs in a copy of the game. After an update of the game that copy is made again without
+    /// asking, because the player's own game isn't touched by it.</summary>
+    static bool CopyIsReady() => !OperatingSystem.IsMacOS() || Loader != LoaderState.RemovedByUpdate || SwitchLoaderOn();
 
     static bool RequireGame()
     {
