@@ -6,7 +6,7 @@
 # Usage: open-download.sh <Pawns Mod Loader.dmg> <folder for the pictures>
 set -u
 mkdir -p "$2"; out=$(cd "$2" && pwd); bad=0
-here=$(cd "$(dirname "$0")" && pwd); name="Pawns Mod Loader"; app="/Applications/$name.app"; mine="$HOME/Library/Application Support/PawnsModLoader"
+here=$(cd "$(dirname "$0")" && pwd); name="Pawns Mod Loader"; app="/Applications/$name.app"; mine="$HOME/Library/Application Support/PawnsModLoader"; log="$HOME/Library/Logs/PawnsModLoader.log"
 swiftc -O "$here/press.swift" -o "$RUNNER_TEMP/press" || exit 1
 n=0; shot() { n=$((n+1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
 step() { echo; echo "== $*"; }
@@ -34,7 +34,7 @@ xattr -rw com.apple.quarantine "0181;$mark" "$app"   # what a drag with the mous
 codesign --verify --deep --strict -vv "$app" 2>&1 | tail -2; spctl -a -vv -t exec "$app" 2>&1 | head -2
 find "$app" -type f \( -name "*.dylib" -o -path "*/MacOS/*" \) -print0 | while IFS= read -r -d '' f; do codesign --verify --strict "$f" || echo "BAD $f"; done
 start "$app"; sleep 9; shot first-start; says CoreServicesUIAgent
-check "macOS stops it" '! isopen'; decided 20s
+check "macOS stops it" '! isopen'; check "before any of its code runs" '[ ! -e "$log" ]'; decided 20s
 "$RUNNER_TEMP/press" CoreServicesUIAgent press Done; sleep 3; cat "$RUNNER_TEMP/open.txt"
 
 step "Open Anyway"
@@ -49,6 +49,7 @@ step "approved"
 rm -rf "$app" "$mine"; ditto "/Volumes/$name/$name.app" "$app"; xattr -rw com.apple.quarantine "0181;$mark" "$app"; xattr -w com.apple.quarantine "01c1;$mark" "$app"
 start "$app"; check "it opens once it is approved" 'wait_open 40'; sleep 4; shot approved; where; says "$name" 30; decided 60s
 check "it says that there is no game" '"$RUNNER_TEMP/press" "$name" has "Rocket Foundry"'
+check "it wrote down that it is ready" 'grep -q "ready$" "$log"'
 close; start "$app"; check "and a second time" 'wait_open 40'; sleep 2; shot approved-again; close
 
 step "approved, but opened from Downloads"
@@ -59,6 +60,6 @@ xattr -rw com.apple.quarantine "01c1;$mark" "$low"; start "$low"; check "it open
 step "never downloaded"
 xattr -dr com.apple.quarantine "$app"; start "$app"; check "it opens" 'wait_open 40'; shot unmarked; close
 
-step "what it left"; ls -la "$mine" 2>&1 | tail -n +2; cat "$mine/app.log" ~/Library/Logs/PawnsModLoader.log 2>/dev/null | tail -40
+step "what it left"; ls -la "$mine" 2>&1 | tail -n +2; cat "$log"
 ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i pawns && { cp ~/Library/Logs/DiagnosticReports/Pawns* "$out/"; bad=1; }
 exit $bad
