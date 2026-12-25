@@ -13,3 +13,21 @@ click 100 227
 wait 1
 wheel 760 500 20
 shot 24-test-build-locked
+click 700 564
+type not the password
+key Return
+wait 3
+shot 25-wrong-password
+key ctrl+a
+type made up for this test
+key Return
+wait 3
+shot 26-unlocked
+click 1071 564
+wait 3
+shot 27-test-build-installed
+host ls ~/.local/share/godot/app_userdata/*/mods | grep test.locked || echo "The test build was not installed."
+host grep -c "made up" ~/.var/app/io.github.bananabatch.PawnsModLoader/config/PawnsModLoader/manager.json | sed "s/^0$/The password is not in the settings./"
+click 975 564
+wait 1
+shot 28-locked-again

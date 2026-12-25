@@ -106,7 +106,7 @@ click 100 227
 wait 1
 wheel 760 500 20
 shot 16a-settings-end
-click 1020 611
+click 1020 685
 wait 1
 shot 17-uninstall-question
 click 720 1

@@ -64,14 +64,14 @@ jobs:
           flatpak install --user -y --noninteractive dist/*.flatpak
           mkdir -p ~/Games && curl -sSfL https://api.rocketfoundry.net/download/linux | tar xz -C ~/Games
           chmod +x dev/linux/*.sh
-          for name in opened dragged; do
-            echo "{\"id\":\"test.$name\",\"name\":\"The $name mod\",\"author\":\"Test\",\"version\":\"1.0.0\"}" > mod.json
+          for name in opened dragged locked; do
+            echo "{\"id\":\"test.$name\",\"name\":\"The $name mod\",\"author\":\"Test\",\"version\":\"1.0.0\",\"description\":\"Made for this test.\"}" > mod.json
             zip -q ~/$name.spacemod mod.json
           done
           cat ~/.local/share/flatpak/exports/share/applications/*.desktop
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh dev/linux/steps.txt pictures
           # The test build in the settings, with a pretend mod, a pretend list and a password made up for this test.
-          mkdir -p list && PAWNS_TEST_PASSWORD="made up for this test" dotnet run --project dev/LockTestBuild -c Release -- ~/opened.spacemod list/test-build
+          mkdir -p list && PAWNS_TEST_PASSWORD="made up for this test" dotnet run --project dev/LockTestBuild -c Release -- ~/locked.spacemod list/test-build
           echo '{ "mods": [], "testBuild": "test-build" }' > list/mods.json
           (python3 -m http.server 18733 --bind 127.0.0.1 --directory list > /dev/null 2>&1 &)
           config=~/.var/app/io.github.bananabatch.PawnsModLoader/config/PawnsModLoader && mkdir -p "$config"
