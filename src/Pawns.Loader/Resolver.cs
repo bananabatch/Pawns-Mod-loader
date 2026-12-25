@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
+using Pawns.Shared;
 
 namespace Pawns.Loader;
 
@@ -37,8 +38,7 @@ static class Resolver
         if (loaded != null) return loaded;
 
         // The game and Godot are already in this context; a second copy from disk would split the type system.
-        if (simple.StartsWith("RocketFoundry", StringComparison.OrdinalIgnoreCase) || simple.StartsWith("Godot", StringComparison.OrdinalIgnoreCase))
-            return null;
+        if (GameDlls.Has(simple, Path.GetDirectoryName(Entry.LoaderDir))) return null;
 
         try
         {

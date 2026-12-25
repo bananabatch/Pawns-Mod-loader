@@ -29,6 +29,7 @@ public sealed class PawnsModContext
         Version = version;
         ModDirectory = modDirectory;
         CodeDirectory = codeDirectory;
+        configDirectory = System.IO.Path.Combine(Loader.Entry.GameDataRoot, "pawns", id);
         Harmony = new Harmony("pawns.mod." + id);
         Log = new PawnsLog(id);
     }
@@ -43,6 +44,13 @@ public sealed class PawnsModContext
 
     /// <summary>The mod's .pawns/ folder, where its DLLs and other code files live.</summary>
     public string CodeDirectory { get; }
+
+    /// <summary>
+    /// The mod's own folder for settings and anything else it wants to keep. Updating or uninstalling the mod leaves it
+    /// alone, and files in it don't count as code. It is made the first time you ask for it.
+    /// </summary>
+    public string ConfigDirectory => System.IO.Directory.CreateDirectory(configDirectory).FullName;
+    readonly string configDirectory;
 
     /// <summary>A Harmony instance owned by this mod.</summary>
     public Harmony Harmony { get; }

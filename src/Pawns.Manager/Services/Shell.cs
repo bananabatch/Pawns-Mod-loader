@@ -274,7 +274,7 @@ public static partial class Shell
         {
             string modsRoot = Game?.ModsRoot ?? ModInstaller.DefaultModsRoot;
             var files = ModFile.Read(path, modsRoot, (name, sources) => SourceBuilder.Build(
-                Game ?? throw new InvalidOperationException("Source files are built with your game's files. Choose the game's folder in Settings first."), name, sources));
+                Game ?? throw new InvalidOperationException("Source files are built with your game's files. Choose the game's folder in Settings first."), name, sources), Game?.Injector.DataDir);
             if (ModInstaller.IdOf(files) is { } id && Bans.TryGetValue(id, out string? reason))
             {
                 Dialog.Info("This mod is banned", $"{id} was banned from the marketplace{(reason.Length > 0 ? ": " + reason.TrimEnd('.') : "")}. It was not installed.");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -15,6 +16,8 @@ namespace Pawns.Manager.Pages;
 public partial class MarketPage : UserControl
 {
     List<Marketplace.Listing> listings = new();
+    /// <summary>The rows that are downloading. A search or a reload shows them again as they are.</summary>
+    readonly Dictionary<string, ListingView> downloading = new(StringComparer.Ordinal);
     bool loadedOnce;
 
     public MarketPage()
@@ -77,7 +80,7 @@ public partial class MarketPage : UserControl
             shown = shown.Where(l => l.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Author.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Description.Contains(query, StringComparison.OrdinalIgnoreCase));
-        Rows.ItemsSource = shown.Select(l => new ListingView(l, installed.TryGetValue(l.Id, out var v) ? v : null)).ToList();
+        Rows.ItemsSource = shown.Select(l => downloading.TryGetValue(l.Id, out var row) ? row : new ListingView(l, installed.TryGetValue(l.Id, out var v) ? v : null)).ToList();
     }
 
     async void OnLoadUrl(object sender, RoutedEventArgs e)
@@ -113,14 +116,14 @@ public partial class MarketPage : UserControl
 
     async void OnInstall(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ListingView view } button) return;
+        if (sender is not Button { Tag: ListingView view }) return;
         if (!Shell.RequireGameClosed("install a mod")) return;
-        button.IsEnabled = false;
-        button.Content = "Downloading…";
+        if (!downloading.TryAdd(view.Listing.Id, view)) return;
+        view.Show(default);
         string? temp = null;
         try
         {
-            temp = await Marketplace.Download(view.Listing);
+            temp = await Marketplace.Download(view.Listing, new Progress<Arrived>(view.Show));
             Marketplace.RequireSameMod(view.Listing, temp);
             Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
         }
@@ -131,11 +134,12 @@ public partial class MarketPage : UserControl
         finally
         {
             if (temp != null) try { File.Delete(temp); } catch { }
+            downloading.Remove(view.Listing.Id);
             Show();
         }
     }
 
-    public sealed class ListingView
+    public sealed class ListingView : INotifyPropertyChanged
     {
         public ListingView(Marketplace.Listing listing, string? installedVersion)
         {
@@ -161,7 +165,23 @@ public partial class MarketPage : UserControl
         public Brush PlaceholderBrush { get; }
         public ImageSource? Icon { get; }
         public bool HasIcon => Icon != null;
-        public string ActionText { get; }
-        public bool CanInstall { get; }
+        public string ActionText { get; private set; }
+        public bool CanInstall { get; private set; }
+
+        public bool Downloading { get; private set; }
+        public double Progress { get; private set; }
+        public bool NoTotal { get; private set; }
+        public string ProgressText { get; private set; } = "";
+
+        /// <summary>How far its download is.</summary>
+        public void Show(Arrived arrived)
+        {
+            (Downloading, CanInstall, ActionText) = (true, false, "Downloading…");
+            (Progress, NoTotal) = (arrived.Part ?? 0, arrived.Part == null && arrived.Bytes > 0);
+            ProgressText = arrived.Bytes > 0 ? arrived.ToString() : "";
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));   // everything
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

@@ -24,20 +24,21 @@ public static class ModFile
 
     public static bool CanAdd(string path) => extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
 
-    public static Dictionary<string, byte[]> Read(string path, string modsRoot, Builder? build)
+    /// <param name="gameData">The game's data folder, to tell its DLLs from the mod's.</param>
+    public static Dictionary<string, byte[]> Read(string path, string modsRoot, Builder? build, string? gameData = null)
     {
         string name = Path.GetFileNameWithoutExtension(path);
         switch (Path.GetExtension(path).ToLowerInvariant())
         {
-            case ".dll": return FromDll(path, modsRoot);
-            case ".cs": return Wrap(new() { [name + ".dll"] = Build(build, name, new[] { (Path.GetFileName(path), File.ReadAllText(path)) }) }, name + ".cs", modsRoot);
+            case ".dll": return FromDll(path, modsRoot, gameData);
+            case ".cs": return Wrap(new() { [name + ".dll"] = Build(build, name, new[] { (Path.GetFileName(path), File.ReadAllText(path)) }) }, name + ".cs", modsRoot, gameData);
         }
         var files = ModInstaller.ReadArchive(path);
-        return files.ContainsKey("mod.json") ? files : FromZip(files, Path.GetFileName(path), modsRoot, build);
+        return files.ContainsKey("mod.json") ? files : FromZip(files, Path.GetFileName(path), modsRoot, build, gameData);
     }
 
     /// <summary>A zip that isn't a .spacemod as it is: the mod may be in a folder, or there are only DLLs or source files.</summary>
-    static Dictionary<string, byte[]> FromZip(Dictionary<string, byte[]> files, string zipName, string modsRoot, Builder? build)
+    static Dictionary<string, byte[]> FromZip(Dictionary<string, byte[]> files, string zipName, string modsRoot, Builder? build, string? gameData)
     {
         static bool Is(string path, string extension) => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
         static bool Output(string path) => path.Split('/').Any(part => part is "obj" or "bin");
@@ -57,16 +58,16 @@ public static class ModFile
 
         var dlls = files.Where(f => Is(f.Key, ".dll")).GroupBy(f => Path.GetFileName(f.Key), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Value, StringComparer.OrdinalIgnoreCase);
-        if (dlls.Count > 0) return Wrap(dlls, zipName, modsRoot);
+        if (dlls.Count > 0) return Wrap(dlls, zipName, modsRoot, gameData);
         if (sources.Count > 0)
         {
             string name = Path.GetFileNameWithoutExtension(zipName);
-            return Wrap(new() { [name + ".dll"] = Build(build, name, sources) }, zipName, modsRoot);
+            return Wrap(new() { [name + ".dll"] = Build(build, name, sources) }, zipName, modsRoot, gameData);
         }
         throw new InvalidDataException("There is no mod in this zip: no mod.json, no DLL and no .cs file.");
     }
 
-    static Dictionary<string, byte[]> FromDll(string path, string modsRoot)
+    static Dictionary<string, byte[]> FromDll(string path, string modsRoot, string? gameData)
     {
         string folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
         // A DLL inside an unpacked mod: take the whole mod, with its parts and its own name.
@@ -82,15 +83,15 @@ public static class ModFile
             foreach (string needs in References(bytes))
             {
                 string beside = Path.Combine(folder, needs + ".dll");
-                if (Provided(needs) || dlls.ContainsKey(needs + ".dll") || !File.Exists(beside)) continue;
+                if (Provided(needs, gameData) || dlls.ContainsKey(needs + ".dll") || !File.Exists(beside)) continue;
                 look.Enqueue(dlls[needs + ".dll"] = File.ReadAllBytes(beside));
             }
         }
-        return Wrap(dlls, Path.GetFileName(path), modsRoot);
+        return Wrap(dlls, Path.GetFileName(path), modsRoot, gameData);
     }
 
-    static bool Provided(string assembly) =>
-        assembly is "GodotSharp" or "0Harmony" or "Pawns.Loader" or "mscorlib" or "netstandard" || assembly.StartsWith("RocketFoundry", StringComparison.Ordinal)
+    static bool Provided(string assembly, string? gameData) =>
+        assembly is "0Harmony" or "Pawns.Loader" or "mscorlib" or "netstandard" || GameDlls.Has(assembly, gameData)
         || assembly == "System" || assembly.StartsWith("System.", StringComparison.Ordinal);
 
     static List<string> References(byte[] dll)
@@ -104,9 +105,9 @@ public static class ModFile
     }
 
     /// <summary>Makes a mod out of loose DLLs.</summary>
-    static Dictionary<string, byte[]> Wrap(Dictionary<string, byte[]> dlls, string from, string modsRoot)
+    static Dictionary<string, byte[]> Wrap(Dictionary<string, byte[]> dlls, string from, string modsRoot, string? gameData)
     {
-        var infos = dlls.Where(d => !Provided(Path.GetFileNameWithoutExtension(d.Key))).Select(d => Look(d.Key, d.Value)).ToList();
+        var infos = dlls.Where(d => !Provided(Path.GetFileNameWithoutExtension(d.Key), gameData)).Select(d => Look(d.Key, d.Value)).ToList();
         var main = infos.FirstOrDefault(i => i.Kind == Kind.Mod) ?? infos.FirstOrDefault(i => i.Kind == Kind.Patches)
             ?? throw new InvalidDataException(infos.Count > 0 && infos.All(i => i.Kind == Kind.NotDotNet)
                 ? $"{from} isn't a .NET DLL, so it can't be a mod."

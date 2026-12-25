@@ -153,11 +153,12 @@ A build without errors doesn't show that a mod works. Until the log or the perso
 - Patch with `context.Harmony`. Prefer a postfix, and don't skip the game's methods unless there is no other way.
 - Patch private methods by name, check that they were found, and log a warning if not.
 - Catch errors in anything that runs every frame, and log each one once.
-- Keep `Private="false"` on every game reference. Never pack `RocketFoundry*.dll`, `GodotSharp.dll`, `0Harmony.dll` or
-  `Pawns.Loader.dll`.
+- Keep `Private="false"` on every game reference. Never pack the game's own DLLs, `GodotSharp.dll`,
+  `0Harmony.dll` or `Pawns.Loader.dll`. A DLL of your own may have a name that starts with `RocketFoundry`, as long as the
+  game has none with that name. Set `minLoaderVersion` to `1.5.4` if a helper DLL is named like that.
 - Build interfaces from Godot's own controls and C# events. Don't write classes that inherit from Godot nodes, and don't
   add scenes or a Godot project: a mod is a plain C# library.
-- Save settings under `OS.GetUserDataDir()` with `JsonNode`, never in the mod's own folder.
+- Save settings in `context.ConfigDirectory` with `JsonNode`, never in the mod's own folder.
 - With `using Godot;`, these names exist twice: `Timer`, `Environment`, `FileAccess`, `HttpClient`, `Range`, `Mutex` and
   `Semaphore`. Write them in full, like `Godot.Timer` or `System.Environment`.
 
@@ -448,17 +449,21 @@ Good to know:
 
 ## Saving settings
 
-Keep your settings in the game's user folder. **Don't write into the mod's own folder:**
+Keep your settings in the folder `context.ConfigDirectory` gives you. It is `pawns/<your mod's id>` in the game's user
+folder, and it stays when the mod is updated or uninstalled. **Don't write into the mod's own folder:**
 
 - Installing an update replaces it.
 - A changed file in `.pawns` counts as changed code, so the loader stops running the mod until the player allows it
   again.
 
+`ConfigDirectory` came with loader 1.5.4, so set `minLoaderVersion` in `pawns.json` to `1.5.4` when you use it. Players
+with an older loader then get told to update. Mods that build the same path themselves with `OS.GetUserDataDir()` keep
+working and find the same files.
+
 Read and write JSON with `JsonNode`:
 
 ```csharp
 using System.Text.Json.Nodes;
-using Godot;
 using Pawns.Api;
 
 static class MySettings
@@ -468,10 +473,10 @@ static class MySettings
 
     static string? path;
 
-    /// <summary>Call this from OnGameReady.</summary>
+    /// <summary>Call this from OnLoad.</summary>
     public static void Load(PawnsModContext context)
     {
-        path = Path.Combine(OS.GetUserDataDir(), "pawns", context.Id, "settings.json");
+        path = Path.Combine(context.ConfigDirectory, "settings.json");
         try
         {
             if (!File.Exists(path)) return;
@@ -488,7 +493,6 @@ static class MySettings
     public static void Save()
     {
         if (path == null) return;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var json = new JsonObject { ["showLabel"] = ShowLabel, ["scale"] = Scale };
         File.WriteAllText(path, json.ToJsonString());
     }
@@ -663,7 +667,7 @@ Before you share it:
 - [ ] `id`, `name`, `author` and `description` in `mod.json` are yours, and `version` is higher than the last one.
 - [ ] Nothing in the mod comes from the game's files. Point to the game's pictures with `res://` rather than copying
   them.
-- [ ] No `RocketFoundry*.dll`, `GodotSharp.dll`, `0Harmony.dll` or `Pawns.Loader.dll` in the zip.
+- [ ] No DLLs of the game, `GodotSharp.dll`, `0Harmony.dll` or `Pawns.Loader.dll` in the zip.
 - [ ] You tested it on a fresh install: uninstall it in the manager, install the final file, and start a new sandbox.
 - [ ] The description says it needs Pawns Mod Loader, and which game version you tested.
 
@@ -711,6 +715,7 @@ Everything is in the `Pawns.Api` namespace, in `Pawns.Loader.dll`.
 | `Id`, `Name`, `Version` | From `mod.json` (and the name from `pawns.json`, if it has one) |
 | `ModDirectory` | The folder this version is installed in. Read from it, don't write to it |
 | `CodeDirectory` | Its `.pawns` folder |
+| `ConfigDirectory` | Your mod's folder for settings and saved files. It is made when you ask for it (loader 1.5.4) |
 | `Harmony` | Your mod's own Harmony instance |
 | `Log` | Your mod's log |
 

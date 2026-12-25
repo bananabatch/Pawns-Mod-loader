@@ -22,6 +22,9 @@ sealed class MarketPage : Page
     readonly Adw.Spinner spinner = Adw.Spinner.New();
     readonly Button reload;
     readonly Dictionary<string, Gdk.Texture?> pictures = new();
+    /// <summary>What is downloading and how far it is, and the bars that show it. A search or a reload makes new bars.</summary>
+    readonly Dictionary<string, Arrived> downloading = new();
+    readonly Dictionary<string, ProgressBar> bars = new();
     List<Marketplace.Listing> listings = new();
     bool loadedOnce;
 
@@ -105,6 +108,7 @@ sealed class MarketPage : Page
     void Fill()
     {
         Ui.Clear(list);
+        bars.Clear();
         if (listings.Count == 0) return;
         var installed = PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot)
             .ToDictionary(p => p.Id, p => p.Version, StringComparer.Ordinal);
@@ -129,22 +133,44 @@ sealed class MarketPage : Page
             row.AddSuffix(label);
             return row;
         }
+        if (downloading.TryGetValue(listing.Id, out var arrived))
+        {
+            var bar = bars[listing.Id] = ProgressBar.New();
+            bar.ShowText = true;
+            bar.Valign = Align.Center;
+            bar.SetSizeRequest(140, -1);
+            Show(bar, arrived);
+            row.AddSuffix(bar);
+            return row;
+        }
         string action = installed == null ? "Install" : "Update";
-        Button? button = null;
-        button = Ui.Button(action, () => _ = Install(listing, button!), "suggested-action");
+        var button = Ui.Button(action, () => _ = Install(listing), "suggested-action");
         button.TooltipText = $"{action} {listing.Name}";
         row.AddSuffix(button);
         return row;
     }
 
-    async Task Install(Marketplace.Listing listing, Button button)
+    static void Show(ProgressBar bar, Arrived arrived)
+    {
+        if (arrived.Part is { } part) bar.Fraction = part;
+        else bar.Pulse();
+        bar.Text = arrived.Bytes > 0 ? arrived.ToString() : "Downloading…";
+    }
+
+    async Task Install(Marketplace.Listing listing)
     {
         if (!Shell.RequireGameClosed("install a mod")) return;
-        button.Sensitive = false;
+        if (!downloading.TryAdd(listing.Id, default)) return;
+        Fill();
         string? temp = null;
         try
         {
-            temp = await Marketplace.Download(listing);
+            temp = await Marketplace.Download(listing, new Progress<Arrived>(arrived =>
+            {
+                if (!downloading.ContainsKey(listing.Id)) return;
+                downloading[listing.Id] = arrived;
+                if (bars.TryGetValue(listing.Id, out var bar)) Show(bar, arrived);
+            }));
             Marketplace.RequireSameMod(listing, temp);
             Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
         }
@@ -155,6 +181,7 @@ sealed class MarketPage : Page
         finally
         {
             if (temp != null) try { File.Delete(temp); } catch { }
+            downloading.Remove(listing.Id);
             Fill();
         }
     }

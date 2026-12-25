@@ -26,7 +26,14 @@
                         <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="{Binding Byline}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
                         <TextBlock Text="{Binding Description}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"
-                                   Margin="0,3,0,0" ToolTip="{Binding Description}" />
+                                   Margin="0,3,0,0" ToolTip="{Binding Description}" Visibility="{Binding Downloading, Converter={StaticResource NotVisible}}" />
+                        <!-- Takes the description's place while the mod downloads, so the row keeps its height -->
+                        <DockPanel Margin="0,3,0,0" Visibility="{Binding Downloading, Converter={StaticResource Visible}}">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="12,0,0,0" />
+                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4" VerticalAlignment="Center" BorderThickness="0"
+                                         IsIndeterminate="{Binding NoTotal}" AutomationProperties.Name="Download progress"
+                                         Background="{DynamicResource LineBrush}" Foreground="{DynamicResource AccentBrush}" />
+                        </DockPanel>
                     </StackPanel>
                     <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="96" Click="OnInstall" Tag="{Binding}"
                             Content="{Binding ActionText}" IsEnabled="{Binding CanInstall}">

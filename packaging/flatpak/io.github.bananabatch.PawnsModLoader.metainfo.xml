@@ -22,6 +22,9 @@
     <color type="primary" scheme_preference="dark">#5c2e0b</color>
   </branding>
   <releases>
+    <release version="1.5.4" date="2026-12-25">
+      <description><p>Marketplace downloads show how far they are, and stop with a message when nothing arrives any more.</p></description>
+    </release>
     <release version="1.5.3" date="2026-12-25">
       <description><p>Testers can unlock the test build in the Settings with its password.</p></description>
     </release>
