@@ -1,62 +1,64 @@
 #!/bin/bash
-# Opens the .dmg the way somebody does who just downloaded it: macOS checks it, says no, and gets told "Open Anyway".
-# The game isn't installed here, so this is also the very first start on a Mac without it.
+# Opens the .dmg the way somebody does who just downloaded it. macOS stops the app the first time, because Apple hasn't
+# checked it, and this looks at every step from there. The game isn't installed, so it is also the very first start without it.
+# Two things can't be done on GitHub's Macs: typing the password after "Open Anyway" (nobody has it), so the approval is
+# written by hand the way macOS writes it; and SIP, which is off there.
 # Usage: open-download.sh <Pawns Mod Loader.dmg> <folder for the pictures>
 set -u
 mkdir -p "$2"; out=$(cd "$2" && pwd); bad=0
-here=$(cd "$(dirname "$0")" && pwd); name="Pawns Mod Loader"; app="/Applications/$name.app"
+here=$(cd "$(dirname "$0")" && pwd); name="Pawns Mod Loader"; app="/Applications/$name.app"; mine="$HOME/Library/Application Support/PawnsModLoader"
 swiftc -O "$here/press.swift" -o "$RUNNER_TEMP/press" || exit 1
 n=0; shot() { n=$((n+1)); screencapture -x "$out/$(printf %02d $n)-$1.png"; }
 step() { echo; echo "== $*"; }
 check() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }
-isopen() { pgrep -x PawnsModLoader > /dev/null; }
-says() { for a in CoreServicesUIAgent SecurityAgent UserNotificationCenter "$name"; do echo "-- $a"; "$RUNNER_TEMP/press" "$a" tree 2>&1 | grep -vE "AXMenu|AXImage" | head -${1:-25}; done; }
-verdict() { log show --last "$1" --style compact --predicate 'process == "syspolicyd" OR process == "CoreServicesUIAgent" OR (process == "kernel" AND eventMessage CONTAINS "AMFI")' 2>/dev/null | grep -iE "PawnsMod|Pawns Mod|bananabatch|GK |prompt|deny|malware|notariz|AMFI" | cut -c1-260 | tail -40; }
+# A process proves nothing: macOS creates it before the question is answered. Only a window does.
+isopen() { "$RUNNER_TEMP/press" "$name" tree 2>/dev/null | grep -q '^ *AXWindow'; }
+start() { ( open "$1" > "$RUNNER_TEMP/open.txt" 2>&1; echo "open ended with $?" >> "$RUNNER_TEMP/open.txt" ) & }   # open waits as long as macOS asks
+wait_open() { for i in $(seq 1 "$1"); do isopen && { echo "a window after about $i s"; return 0; }; sleep 1; done; echo "no window after $1 s"; cat "$RUNNER_TEMP/open.txt"; return 1; }
+says() { "$RUNNER_TEMP/press" "$1" tree 2>&1 | grep -E "AXWindow|AXSheet|AXStaticText|AXButton|not running" | head -${2:-14}; }
+close() { pkill -x PawnsModLoader; pkill -x open; pkill -x CoreServicesUIAgent; sleep 2; }
+decided() { sudo log show --last "$1" --style compact --info --predicate 'process == "syspolicyd" OR process == "amfid" OR eventMessage CONTAINS[c] "translocat"' 2>/dev/null | grep -E 'GK |Prompt shown|rejecti|overrides|PolicyScanError|disallowed' | cut -c1-230 | tail -12; }
+where() { ps -axo etime,command | grep '[M]acOS/PawnsModLoader' | cut -c1-190; }
 
-step "this Mac"; sw_vers; spctl --status; csrutil status
-sudo spctl --global-enable 2>&1; spctl --status
+step "this Mac"; sw_vers; csrutil status; spctl --status; spctl --status 2>&1 | grep -q enabled || sudo spctl --global-enable
 
 step "a downloaded file"
 dmg="$HOME/Downloads/PawnsModLoader.dmg"; mkdir -p ~/Downloads; cp "$1" "$dmg"; shasum -a 256 "$dmg"
-xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$dmg"; xattr -l "$dmg"
-open "$dmg"; sleep 6; shot dmg; says 12
-check "the .dmg opens" '[ -d "/Volumes/$name" ]'
-[ -d "/Volumes/$name" ] || hdiutil attach -quiet "$dmg"
+mark="$(printf %x "$(date +%s)");Safari;$(uuidgen)"; xattr -w com.apple.quarantine "0083;$mark" "$dmg"
+open "$dmg" & sleep 7; shot dmg
+check "the .dmg opens" '[ -d "/Volumes/$name/$name.app" ]'; ls -1 "/Volumes/$name"
 
-step "drag it onto Applications"
-osascript -e "with timeout of 40 seconds" -e "tell application \"Finder\" to duplicate (POSIX file \"/Volumes/$name/$name.app\" as alias) to (POSIX file \"/Applications\" as alias)" -e "end timeout" || { echo "Finder didn't, so cp does"; cp -R "/Volumes/$name/$name.app" /Applications/; }
-xattr -l "$app"; echo "files with the mark: $(find "$app" -xattrname com.apple.quarantine | wc -l) of $(find "$app" | wc -l)"
-codesign --verify --deep --strict -vv "$app" 2>&1 | tail -2; spctl -a -vv -t exec "$app" 2>&1
+step "dragged onto Applications, opened for the first time"
+osascript -e "with timeout of 60 seconds" -e "tell application \"Finder\" to duplicate (POSIX file \"/Volumes/$name/$name.app\" as alias) to (POSIX file \"/Applications\" as alias)" -e "end timeout" > /dev/null || cp -R "/Volumes/$name/$name.app" /Applications/
+xattr -rw com.apple.quarantine "0181;$mark" "$app"   # what a drag with the mouse leaves
+codesign --verify --deep --strict -vv "$app" 2>&1 | tail -2; spctl -a -vv -t exec "$app" 2>&1 | head -2
+find "$app" -type f \( -name "*.dylib" -o -path "*/MacOS/*" \) -print0 | while IFS= read -r -d '' f; do codesign --verify --strict "$f" || echo "BAD $f"; done
+start "$app"; sleep 9; shot first-start; says CoreServicesUIAgent
+check "macOS stops it" '! isopen'; decided 20s
+"$RUNNER_TEMP/press" CoreServicesUIAgent press Done; sleep 3; cat "$RUNNER_TEMP/open.txt"
 
-step "open it for the first time"
-open "$app" 2>&1; sleep 7; shot first-try; says; isopen && echo "it is open" || echo "it is not open"; verdict 30s
-for b in Done OK Cancel; do "$RUNNER_TEMP/press" CoreServicesUIAgent press "$b" 2>/dev/null | grep pressed && break; done; sleep 2
+step "Open Anyway"
+open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security" & sleep 12; shot settings
+"$RUNNER_TEMP/press" "System Settings" tree > "$out/settings.txt" 2>&1; grep -E "Open Anyway|blocked|Pawns" "$out/settings.txt"
+check "System Settings offers Open Anyway" 'grep -q "Open Anyway" "$out/settings.txt"'
+"$RUNNER_TEMP/press" "System Settings" press "Open Anyway"; sleep 6; shot second-question; says CoreServicesUIAgent
+"$RUNNER_TEMP/press" CoreServicesUIAgent press "Open Anyway"; sleep 6; shot password; for a in coreautha SecurityAgent LocalAuthenticationRemoteService; do echo "-- $a"; says "$a"; done
+pkill -x "System Settings"; pkill -x coreautha; pkill -x SecurityAgent; close
 
-step "System Settings, Privacy & Security, Open Anyway"
-pass="t$(uuidgen | cut -c1-8)"; sudo dscl . -passwd /Users/"$USER" "$pass" && echo "this throwaway Mac has a new password"
-open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 8; shot settings
-"$RUNNER_TEMP/press" "System Settings" tree > "$out/settings.txt" 2>&1; grep -nE "Open Anyway|blocked|Pawns" "$out/settings.txt"
-"$RUNNER_TEMP/press" "System Settings" press "Open Anyway"; sleep 4; shot after-open-anyway; says
-"$RUNNER_TEMP/press" CoreServicesUIAgent press "Open Anyway"; sleep 4; shot question; says 15
-osascript -e "tell application \"System Events\" to keystroke \"$pass\"" -e 'delay 0.5' -e 'tell application "System Events" to key code 36'; sleep 10; shot allowed; says 15
-xattr -l "$app"; verdict 60s
-isopen && echo "opened after Open Anyway" || echo "NOT open after Open Anyway"
+step "approved"
+rm -rf "$app" "$mine"; ditto "/Volumes/$name/$name.app" "$app"; xattr -rw com.apple.quarantine "0181;$mark" "$app"; xattr -w com.apple.quarantine "01c1;$mark" "$app"
+start "$app"; check "it opens once it is approved" 'wait_open 40'; sleep 4; shot approved; where; says "$name" 30; decided 60s
+check "it says that there is no game" '"$RUNNER_TEMP/press" "$name" has "Rocket Foundry"'
+close; start "$app"; check "and a second time" 'wait_open 40'; sleep 2; shot approved-again; close
 
-step "a person's yes, written by hand"
-if ! isopen; then
-  pkill -x CoreServicesUIAgent; pkill -x "System Settings"
-  mark=$(xattr -p com.apple.quarantine "$app"); xattr -w com.apple.quarantine "01e3;${mark#*;}" "$app"; xattr -l "$app"
-  open "$app" 2>&1; sleep 10; shot by-hand; says; verdict 20s
-fi
-check "it is open" isopen
-pid=$(pgrep -x PawnsModLoader | head -1); ps -o etime,command -p "${pid:-1}" | cut -c1-200
-"$RUNNER_TEMP/press" "$name" tree | grep -v AXMenu | head -40
-check "its window is there" '"$RUNNER_TEMP/press" "$name" has "Pawns Mod Loader"'
+step "approved, but opened from Downloads"
+low="$HOME/Downloads/$name.app"; ditto "/Volumes/$name/$name.app" "$low"; xattr -rw com.apple.quarantine "00c1;$mark" "$low"
+start "$low"; check "it opens from the read-only place macOS moves it to" 'wait_open 40'; shot moved; where; close
+xattr -rw com.apple.quarantine "01c1;$mark" "$low"; start "$low"; check "it opens from Downloads itself" 'wait_open 40'; shot downloads; where; says UserNotificationCenter; close; rm -rf "$low"
 
-step "a second start"
-pkill -x PawnsModLoader; sleep 2; open "$app" 2>&1; sleep 6; shot second-start; check "it opens again" isopen
+step "never downloaded"
+xattr -dr com.apple.quarantine "$app"; start "$app"; check "it opens" 'wait_open 40'; shot unmarked; close
 
-step "straight from the .dmg"
-pkill -x PawnsModLoader; sleep 2; open "/Volumes/$name/$name.app" 2>&1; sleep 7; shot from-dmg; says 15; pgrep -lf PawnsModLoader | cut -c1-200
-ls ~/Library/Logs/DiagnosticReports/*.ips /Library/Logs/DiagnosticReports/*.ips 2>/dev/null | grep -i pawns && cp ~/Library/Logs/DiagnosticReports/Pawns*.ips "$out/" 
+step "what it left"; ls -la "$mine" 2>&1 | tail -n +2; cat "$mine/app.log" ~/Library/Logs/PawnsModLoader.log 2>/dev/null | tail -40
+ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i pawns && { cp ~/Library/Logs/DiagnosticReports/Pawns* "$out/"; bad=1; }
 exit $bad
