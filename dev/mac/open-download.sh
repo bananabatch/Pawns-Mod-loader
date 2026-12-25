@@ -32,6 +32,8 @@ dmg="$HOME/Downloads/PawnsModLoader.dmg"; mkdir -p ~/Downloads; cp "$1" "$dmg"; 
 mark="$(printf %x "$(date +%s)");Safari;$(uuidgen)"; xattr -w com.apple.quarantine "0083;$mark" "$dmg"
 open "$dmg" & sleep 7; shot dmg
 check "the .dmg opens" '[ -d "/Volumes/$name/$name.app" ]'; ls -1 "/Volumes/$name"
+dark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; sleep 2; }
+dark true; shot dmg-dark; dark false   # are the names under the icons still readable?
 
 step "dragged onto Applications, opened for the first time"
 osascript -e "with timeout of 60 seconds" -e "tell application \"Finder\" to duplicate (POSIX file \"/Volumes/$name/$name.app\" as alias) to (POSIX file \"/Applications\" as alias)" -e "end timeout" > /dev/null || cp -R "/Volumes/$name/$name.app" /Applications/
