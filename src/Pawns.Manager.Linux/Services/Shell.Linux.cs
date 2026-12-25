@@ -9,6 +9,8 @@ namespace Pawns.Manager.Services;
 
 public static partial class Shell
 {
+    static void Busy(string text, Action work) => work();   // done before anyone could read it
+
     const string LoaderMissing = "The loader's files are missing from this program. Install Pawns Mod Loader again.";
     const string HowToDeleteManager = "You can remove this app now, or open it again any time to reinstall.";
 

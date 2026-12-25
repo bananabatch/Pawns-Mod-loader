@@ -109,7 +109,7 @@ public partial class GuidePage : UserControl
 
     void OnSaveStarter(object sender, RoutedEventArgs e)
     {
-        string? game = Shell.Game?.GameDir;
+        string? game = Shell.Game?.BuildDir;
         Save("MyMod starter.zip", "Zip file|*.zip", path => ModdingKit.SaveStarter(path, game),
             game != null ? "Saved the starter project to {0}" : "Saved to {0}. Put your game's folder in GameDir.props before you build.");
     }

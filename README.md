@@ -3,8 +3,8 @@
 A code-mod loader for Rocket Foundry that works alongside the game's built-in mod system. Code mods and the game's
 own mods live side by side, and one package can carry both.
 
-**[Download the newest version](https://github.com/bananabatch/Pawns-Mod-loader/releases/latest)** for Windows or Linux. Get
-the `PawnsModLoader-…-windows.zip` or `PawnsModLoader-…-linux.flatpak` file, not the source code.
+**[Download the newest version](https://github.com/bananabatch/Pawns-Mod-loader/releases/latest)** for Windows, Linux or Mac. Get
+the `PawnsModLoader-…-windows.zip`, `PawnsModLoader-…-linux.flatpak` or `PawnsModLoader-…-mac.dmg` file, not the source code.
 
 ## For players
 
@@ -33,6 +33,21 @@ You need the Linux version of the game and [Flatpak](https://flatpak.org/setup/)
 The app can use your files, because the game and its mods can be in any folder, and it can start programs outside the
 Flatpak, because that is how it starts and closes the game. So the Flatpak sandbox doesn't protect you from it, just as a normal
 program wouldn't. Mods with code run inside the game, outside the sandbox.
+
+### Mac
+
+You need the Mac version of the game, so a Mac with an Apple chip and macOS 13 or newer.
+
+1. Move Rocket Foundry into your Applications folder and open it once, so macOS knows it.
+2. Open the `.dmg` file and drag Pawns Mod Loader into Applications.
+3. Open it. macOS stops it the first time, because it isn't signed by a developer Apple knows. Open **System Settings**,
+   **Privacy & Security**, scroll down and choose **Open Anyway**, if you got it from this page.
+4. Choose **Switch on** on the Home page, and start the game with **Launch game**.
+5. Drop mod files (`.spacemod`, `.zip`, `.dll` or `.cs`) on the window, or double-click a `.spacemod` file.
+
+On a Mac the loader doesn't change your game. It makes a copy of it for mods, which takes almost no space, and starts that
+one. Both use the same saves. Opening Rocket Foundry yourself starts the normal game without code mods. Update the game
+there too; the copy is made again the next time you launch it from Pawns Mod Loader.
 
 ### The app
 
@@ -92,19 +107,23 @@ On Linux, build the loader (`dotnet build src/Pawns.Loader -c Release -p:GameDir
 `dev/make-release.ps1` makes the zip for players in `dist/`: the program, the loader, the licenses, and the .NET files it
 needs in `dotnet/`, left as Microsoft signed them.
 
+On a Mac, build the loader the same way (`GameDir` is the path of `Rocket Foundry.app`), then run `dev/mac/build-app.sh` to
+get the `.dmg` in `dist/`.
+
 ## Layout
 
 - `src/Pawns.Loader`: runs inside the game. Boots from a module initializer added to `RocketFoundry.Content.dll`,
   loads into the game's own load context, applies Harmony patches and loads code mods.
-- `src/Pawns.Manager`: the manager window for Windows (WPF). What it does behind the window is in `Services`, shared with Linux.
+- `src/Pawns.Manager`: the manager window for Windows (WPF). What it does behind the window is in `Services`, shared with the others.
 - `src/Pawns.Manager.Linux`: the manager window for Linux (GTK and libadwaita). `packaging/flatpak` has the Flatpak's files.
+- `src/Pawns.Manager.Mac`: the manager window for Macs (AppKit). `packaging/mac` has its icon and Info.plist.
 - `src/Pawns.Installer`: command-line installer, handy for scripting and development.
 - `src/Shared`, `src/Shared.Install`: package format, settings, and the injector shared by both.
 - `docs/MODDING.md`: the modding guide. It is built into the manager, so edit it here only.
 - `templates/StarterMod`: the project the manager saves for modders. It has to build outside this repository.
 - `examples/HelloPawns`: example code mod.
 - `dev/`: helpers for working on the loader. `TestPilot` clicks through the game from a script, for testing in the
-  background. `linux/` builds and tests the Linux app; GitHub runs it for every change on the `linux` branch.
+  background. `linux/` and `mac/` build and test those apps; GitHub runs them for every change on the `linux` and `mac` branches.
 
 ## License
 

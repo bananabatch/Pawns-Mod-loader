@@ -118,6 +118,15 @@ Their license texts and notices are in the "dotnet licenses" folder of the
 download.
 
 ========================================================================
+.NET 9 and .NET for macOS (in the Mac app)
+https://github.com/dotnet/runtime, https://github.com/dotnet/macios
+========================================================================
+
+Copyright (c) .NET Foundation and Contributors. Under the MIT License.
+Their license texts and notices are in Contents/Resources/Licenses inside
+the app.
+
+========================================================================
 Gir.Core 0.8.1, only in the Linux app
 https://github.com/gircore/gir.core
 ========================================================================

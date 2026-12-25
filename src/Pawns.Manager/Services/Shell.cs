@@ -111,7 +111,7 @@ public static partial class Shell
         if (dir != null && Game == null)
         {
             SetGame(dir);
-            Toast("Found Rocket Foundry in " + dir);
+            Toast((OperatingSystem.IsMacOS() ? "Found Rocket Foundry: " : "Found Rocket Foundry in ") + dir);
         }
         NotifyChanged();
     }
@@ -199,10 +199,12 @@ public static partial class Shell
         {
             if (!File.Exists(Path.Combine(BundledLoaderDir, Injector.LoaderDll)))
                 throw new FileNotFoundException(LoaderMissing);
-            Game!.Injector.Inject(BundledLoaderDir);
+            Busy("Getting the game ready for mods…", () => Game!.Injector.Inject(BundledLoaderDir));
             Settings.WantLoaderOn = true;
             Settings.Save();
-            Toast("Pawns Mod Loader is on. Code mods run the next time the game starts.");
+            Toast(OperatingSystem.IsMacOS()
+                ? "The loader is on. Start the game from here to play with your code mods."
+                : "Pawns Mod Loader is on. Code mods run the next time the game starts.");
             return true;
         }
         catch (Exception e)
@@ -224,7 +226,9 @@ public static partial class Shell
             Game!.Injector.Eject();
             Settings.WantLoaderOn = false;
             Settings.Save();
-            Toast("Loader switched off. The game is back to normal; your mods still work as game mods.");
+            Toast(OperatingSystem.IsMacOS()
+                ? "The loader is off. Launch game starts your own Rocket Foundry now, without code mods."
+                : "Loader switched off. The game is back to normal; your mods still work as game mods.");
             return true;
         }
         catch (Exception e)
@@ -241,7 +245,9 @@ public static partial class Shell
     public static bool UninstallEverything()
     {
         if (!Dialog.Confirm("Uninstall Pawns Mod Loader?",
-                "This takes the loader out of Rocket Foundry, restores the game's original file and deletes the loader's settings, "
+                (OperatingSystem.IsMacOS()
+                    ? "This deletes the copy of the game that runs your code mods and the loader's settings, "
+                    : "This takes the loader out of Rocket Foundry, restores the game's original file and deletes the loader's settings, ")
                 + "including which code mods you allowed.\n\nYour mods stay installed. Game mods keep working; code mods just won't run.",
                 "Uninstall", danger: true))
             return false;
@@ -260,7 +266,7 @@ public static partial class Shell
         }
         ManagerSettings.DeleteAll();
         Dialog.Info("Pawns Mod Loader is uninstalled",
-            "The game is back to how it was. " + HowToDeleteManager);
+            (OperatingSystem.IsMacOS() ? "Your own Rocket Foundry was never changed. " : "The game is back to how it was. ") + HowToDeleteManager);
         Quit();
         return true;
     }
@@ -274,7 +280,7 @@ public static partial class Shell
         {
             string modsRoot = Game?.ModsRoot ?? ModInstaller.DefaultModsRoot;
             var files = ModFile.Read(path, modsRoot, (name, sources) => SourceBuilder.Build(
-                Game ?? throw new InvalidOperationException("Source files are built with your game's files. Choose the game's folder in Settings first."), name, sources));
+                Game ?? throw new InvalidOperationException("Source files are built with your game's files. Choose the game in Settings first."), name, sources));
             if (ModInstaller.IdOf(files) is { } id && Bans.TryGetValue(id, out string? reason))
             {
                 Dialog.Info("This mod is banned", $"{id} was banned from the marketplace{(reason.Length > 0 ? ": " + reason.TrimEnd('.') : "")}. It was not installed.");
@@ -476,7 +482,9 @@ public static partial class Shell
     static bool RequireGame()
     {
         if (Game != null) return true;
-        Dialog.Info("Rocket Foundry not found", "Choose the game's folder in Settings first (the folder with " + Pawns.Manager.Services.Game.ExeName + " in it).");
+        Dialog.Info("Rocket Foundry not found", OperatingSystem.IsMacOS()
+            ? "Choose the Rocket Foundry app in Settings first."
+            : "Choose the game's folder in Settings first (the folder with " + Pawns.Manager.Services.Game.ExeName + " in it).");
         return false;
     }
 

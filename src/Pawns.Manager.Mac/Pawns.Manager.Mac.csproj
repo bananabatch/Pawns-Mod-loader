@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The manager for Macs: AppKit windows around the same services the Windows and Linux managers use. It has to be built on a Mac. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-macos</TargetFramework>
+    <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
+    <SupportedOSPlatformVersion>13.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>PawnsModLoader</AssemblyName>
+    <RootNamespace>Pawns.Manager</RootNamespace>
+    <Version>1.5.2</Version>
+    <Product>Pawns Mod Loader</Product>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- The app bundle -->
+  <PropertyGroup>
+    <ApplicationId>io.github.bananabatch.PawnsModLoader</ApplicationId>
+    <ApplicationTitle>Pawns Mod Loader</ApplicationTitle>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(Version)</ApplicationVersion>
+    <AppBundleManifest>..\..\packaging\mac\Info.plist</AppBundleManifest>
+    <CreatePackage>false</CreatePackage>
+    <EnableCodeSigning>true</EnableCodeSigning>
+    <CodesignKey>-</CodesignKey>
+    <UseHardenedRuntime>false</UseHardenedRuntime>
+    <ValidateXcodeVersion>false</ValidateXcodeVersion>
+    <!-- Nothing is trimmed: the C# compiler, JSON and Cecil look things up by name. -->
+    <LinkMode>None</LinkMode>
+    <!-- Classes are made known to macOS when the app starts. The other ways generate code that has to fit the Xcode in use. -->
+    <Registrar>dynamic</Registrar>
+    <!-- Release builds leave out .NET's error texts unless told otherwise, and the manager shows those to people. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared.Install\*.cs" LinkBase="Shared.Install" />
+    <Compile Include="..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs" LinkBase="Services" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+
+  <!-- The Modding guide page: the guide itself, and the starter project it hands out. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\MODDING.md" LogicalName="guide.md" />
+    <EmbeddedResource Include="..\..\templates\StarterMod\**\*" Exclude="..\..\templates\StarterMod\bin\**;..\..\templates\StarterMod\obj\**"
+                      LogicalName="starter/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <BundleResource Include="..\..\packaging\mac\AppIcon.icns" Link="AppIcon.icns" LogicalName="AppIcon.icns" />
+  </ItemGroup>
+
+  <!-- The loader is built on its own (it needs the game's files) and goes along in loader/, beside the app's own DLLs in
+       Contents/MonoBundle. PublishFolderType puts it there; plain Content would end up in Contents/Resources. -->
+  <ItemGroup>
+    <LoaderFile Include="..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.dll;..\Pawns.Loader\bin\$(Configuration)\net9.0\Pawns.Loader.xml;..\Pawns.Loader\bin\$(Configuration)\net9.0\0Harmony.dll" />
+    <Content Include="@(LoaderFile)" Link="loader/%(Filename)%(Extension)" PublishFolderType="Assembly" />
+  </ItemGroup>
+
+  <Target Name="CheckLoader" AfterTargets="Build" Condition="$([MSBuild]::IsOSPlatform('OSX')) And '$(AppBundleDir)' != ''">
+    <ItemGroup>
+      <MissingLoaderFile Include="@(LoaderFile->'$(AppBundleDir)/Contents/MonoBundle/loader/%(Filename)%(Extension)')" Condition="!Exists('$(AppBundleDir)/Contents/MonoBundle/loader/%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Error Condition="'@(MissingLoaderFile)' != ''" Text="The loader isn't in the app: @(MissingLoaderFile). Build src/Pawns.Loader first." />
+  </Target>
+</Project>

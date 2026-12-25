@@ -28,7 +28,7 @@ sealed class GuidePage : Page
         buttons.Append(Ui.Button("Save guide", () => Save("Rocket Foundry modding guide.md", ModdingKit.SaveGuide, "Saved the guide to {0}")));
         buttons.Append(Ui.Button("Save starter project", () =>
         {
-            string? game = Shell.Game?.GameDir;
+            string? game = Shell.Game?.BuildDir;
             Save("MyMod starter.zip", path => ModdingKit.SaveStarter(path, game),
                 game != null ? "Saved the starter project to {0}" : "Saved to {0}. Put your game's folder in GameDir.props before you build.");
         }));
