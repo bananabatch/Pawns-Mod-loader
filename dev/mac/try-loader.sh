@@ -10,10 +10,23 @@ run() { dotnet "$here/src/Pawns.Installer/bin/Release/net9.0/PawnsInstaller.dll"
 check() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }
 whole() { codesign --verify --deep --strict "$app" 2>/dev/null; }
 
+echo "== things it must not do"
+fake="$RUNNER_TEMP/fake/Rocket Foundry.app"; mkdir -p "$RUNNER_TEMP/fake"; cp -c -R "$app" "$fake"; codesign --force --deep --sign - "$fake" 2>/dev/null
+check "a game somebody else signed is refused" '! run install "$fake" "$here/src/Pawns.Loader/bin/Release/net9.0" 2> "$out/refused.txt"'
+cat "$out/refused.txt"; check "and leaves nothing behind" '[ -z "$(ls -A "$home/game")" ]'; rm -rf "$RUNNER_TEMP/fake" "$home"
+mkdir -p "$RUNNER_TEMP/link" && ln -s "$app" "$RUNNER_TEMP/link/Rocket Foundry.app"
+run install "$RUNNER_TEMP/link" "$here/src/Pawns.Loader/bin/Release/net9.0" > /dev/null
+check "through a link it makes a real copy" '[ -d "$home/game/Rocket Foundry.app" ] && [ ! -L "$home/game/Rocket Foundry.app" ]'
+check "and leaves the game alone" whole
+run uninstall "$RUNNER_TEMP/link" > /dev/null
+
 echo "== making the copy"
+# As if both came from a browser.
+xattr -rw com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$app" "$here/src/Pawns.Loader/bin/Release/net9.0"
 time run install "$app" "$here/src/Pawns.Loader/bin/Release/net9.0" || exit 1
 copy="$home/game/Rocket Foundry.app"; resources="$copy/Contents/Resources"
 check "the player's own game is untouched" whole
+check "nothing in the copy counts as a download" '! xattr -r "$copy" | grep -q quarantine'
 check "the copy is there and has the loader" '[ -f "$resources/data_RocketFoundry_macos_arm64/PawnsModLoader/Pawns.Loader.dll" ]'
 run status "$app"
 
@@ -38,6 +51,8 @@ game() { pgrep -f "PawnsModLoader/game/.*/Contents/MacOS/Rocket Foundry" | head 
 echo "== starting it"
 begin; sleep 14
 check "the game runs from the copy" '[ -n "$(game)" ]'
+echo "-- what macOS noted about it:"
+log show --last 2m --style compact --info --predicate 'process == "syspolicyd" OR process == "amfid" OR process == "XprotectService"' 2>/dev/null | grep -iE "rocket|modif|block|evaluat|reject|sealed|notariz" | sed -E 's/\([A-Z0-9]{10}\)|[A-Z0-9]{10}\.com/(id)/g; s/team[^,}]*/team (left out)/Ig' | cut -c1-260 | tail -25
 echo menu > "$state/commands/screenshot.cmd"; sleep 6; screencapture -x "$out/desktop.png"
 echo > "$state/commands/open-mod-creator.cmd"; sleep 8; screencapture -x "$out/mod-creator.png"
 echo > "$state/commands/quit.cmd"; sleep 6

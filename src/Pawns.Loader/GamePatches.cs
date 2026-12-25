@@ -67,7 +67,7 @@ static class GamePatches
     static void UpdatePostfix(ref string? __result)
     {
         if (string.IsNullOrEmpty(__result))
-            __result = "This is the copy with your mods. Quit it and update your normal Rocket Foundry app. The next start from Pawns Mod Loader then uses the new version.";
+            __result = "This is the copy with your mods. Quit it, open your normal Rocket Foundry app and update it there. The updated game opens without mods: quit it again, then start it from Pawns Mod Loader.";
     }
 
     /// <summary>Closing the game while it is still starting isn't a crash, and neither is the game starting itself again with OpenGL.</summary>

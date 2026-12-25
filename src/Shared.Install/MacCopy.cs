@@ -3,6 +3,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using Pawns.Shared;
 
@@ -17,14 +19,17 @@ namespace Pawns.Install;
 public sealed class MacCopy
 {
     const string AppName = "Rocket Foundry";
+    const string DataFolder = "data_RocketFoundry_macos_arm64";
 
-    /// <summary>Signed by a developer Apple knows. Which one doesn't matter here.</summary>
-    const string DeveloperId = "=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists";
+    /// <summary>Signed by a developer Apple knows, and checked by Apple. That is what macOS itself asks of a download.</summary>
+    const string FromApple = "=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and notarized";
 
     static string Folder => Path.Combine(Path.GetDirectoryName(LoaderFiles.MacHome)!, "game");
     static string Note => Path.Combine(Folder, "copy.json");
+    /// <summary>The copy while it is being made. Not called .app, so macOS doesn't take it for an app that somebody is changing.</summary>
+    static string Unfinished => Path.Combine(Folder, "new");
 
-    /// <summary>The player's own Rocket Foundry.app.</summary>
+    /// <summary>The player's own Rocket Foundry.app. Never a link to it, or making a copy would copy the link and change the game.</summary>
     public string App { get; }
 
     public MacCopy(string dir) => App = FindApp(dir) ?? throw new DirectoryNotFoundException($"No Rocket Foundry app in \"{dir}\".");
@@ -32,75 +37,96 @@ public sealed class MacCopy
     /// <summary>The copy, or null when there is none.</summary>
     public string? Copy => LoaderFiles.ReadJson(Note)["app"]?.GetValue<string>() is { } name && Path.Combine(Folder, name) is var app && DataIn(app) != null ? app : null;
 
-    /// <summary>The copy's data folder. Without a copy it is the game's own, which is only ever read.</summary>
-    public string DataDir => DataIn(Copy ?? App)!;
+    /// <summary>The copy's data folder. Without a copy it is the game's own, which is only ever read. While the game is being
+    /// updated or was moved away there may be nothing at that place.</summary>
+    public string DataDir => (Copy is { } copy ? DataIn(copy) : DataIn(App)) ?? Path.Combine(App, "Contents", "Resources", DataFolder);
+
+    /// <summary>Where the copy's data folder is or will be, for building mods.</summary>
+    public string BuildDir => Path.Combine(Copy ?? Path.Combine(Folder, AppName + ".app"), "Contents", "Resources");
 
     /// <summary>The loader was switched on before, even if it is off now.</summary>
     public bool WasMade => Directory.Exists(Folder);
 
     /// <summary>There is a copy, and the game it was made from hasn't been updated since.</summary>
-    public bool IsCurrent => Copy != null && LoaderFiles.ReadJson(Note)["madeFrom"]?.GetValue<string>() == Mark(App);
+    public bool IsCurrent => Copy != null && Mark(App) is { } mark && LoaderFiles.ReadJson(Note)["madeFrom"]?.GetValue<string>() == mark;
 
-    public static bool IsCopy(string path) => Path.GetFullPath(path).StartsWith(Folder + "/", StringComparison.Ordinal);
+    public static bool IsCopy(string path) => Path.GetFullPath(path) is var full
+        && (full.StartsWith(Folder + "/", StringComparison.Ordinal) || full.StartsWith(Real(Folder) + "/", StringComparison.Ordinal));
+
+    /// <summary>The new version the game's updater has unpacked and runs from while it replaces the player's app.</summary>
+    public static bool IsUpdate(string path) => path.Contains("/update/unpacked/", StringComparison.Ordinal);
 
     /// <summary>The game's app at, around or directly in a folder, or null.</summary>
     public static string? FindApp(string dir)
     {
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
-        if (IsCopy(full)) return null;
         for (string? up = full; up != null; up = Path.GetDirectoryName(up))
-            if (up.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) return DataIn(up) != null ? up : null;
-        return Directory.Exists(full) ? Directory.EnumerateDirectories(full, "*.app").FirstOrDefault(app => DataIn(app) != null) : null;
+            if (up.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) return Usable(up);
+        return Directory.Exists(full) ? Directory.EnumerateDirectories(full, "*.app").Select(Usable).FirstOrDefault(app => app != null) : null;
     }
+
+    static string? Usable(string app) => Real(app) is var real && DataIn(real) != null && !IsCopy(real) && !IsUpdate(real) ? real : null;
 
     static string? DataIn(string app)
     {
         string resources = Path.Combine(app, "Contents", "Resources");
-        return Directory.Exists(resources)
-            ? Directory.EnumerateDirectories(resources, "data_RocketFoundry_*").FirstOrDefault(d => File.Exists(Path.Combine(d, Injector.TargetDll)))
-            : null;
+        try
+        {
+            return Directory.Exists(resources)
+                ? Directory.EnumerateDirectories(resources, "data_RocketFoundry_*").FirstOrDefault(d => File.Exists(Path.Combine(d, Injector.TargetDll)))
+                : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }   // taken away just now
     }
 
-    /// <summary>Changes when the game is updated.</summary>
-    static string Mark(string app) => string.Join(" ", new[] { Path.Combine(DataIn(app)!, Injector.TargetDll), Path.Combine(DataIn(app)!, "RocketFoundry.dll"), Path.Combine(app, "Contents", "Resources", AppName + ".pck") }
+    /// <summary>Changes when the game is updated. Null while the app isn't there.</summary>
+    static string? Mark(string app) => DataIn(app) is not { } data ? null : string.Join(" ", new[] { Path.Combine(data, Injector.TargetDll), Path.Combine(data, "RocketFoundry.dll"), Path.Combine(app, "Contents", "Resources", AppName + ".pck") }
         .Select(f => new FileInfo(f)).Select(f => f.Exists ? $"{f.Length}-{f.LastWriteTimeUtc.Ticks}" : "none"));
 
-    /// <summary>Makes the copy. <paramref name="change"/> gets the game's own data folder and the copy's, and puts the loader into the second.</summary>
-    public void Make(Action<string, string> change, Action<string> report)
+    /// <summary>Makes the copy. <paramref name="change"/> puts the loader into the copy's data folder.</summary>
+    public void Make(Action<string> change, Action<string> report)
     {
-        // The copy starts without macOS asking about a download, so only make one of an app that is exactly as its maker signed it.
-        if (Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", DeveloperId, App) != 0)
-            throw new InvalidOperationException("The files of this Rocket Foundry aren't the way its makers signed them. Something changed them, or the download is damaged. Download the game again and try once more.");
-
+        string mark = Mark(App) ?? throw new InvalidOperationException("Rocket Foundry isn't where it was. If it is being updated right now, wait a moment and try again.");
         Directory.CreateDirectory(Folder);
-        // Not called .app until it is finished, so macOS doesn't take it for an app that somebody is changing.
-        string work = Path.Combine(Folder, "new");
-        if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
-        if (Run("/bin/cp", "-c", "-R", App, work) != 0)
+        try
         {
-            // Another disk, or one that can't share files: a real copy.
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
-            if (Run("/bin/cp", "-R", App, work) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
-        }
-        Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", work);
-        report("Copied the game");
-        change(DataIn(App)!, DataIn(work)!);
+            Delete(Unfinished);
+            if (Run("/bin/cp", "-c", "-R", App, Unfinished) != 0)
+            {
+                // Another disk, or one that can't share files: a real copy.
+                Delete(Unfinished);
+                if (Run("/bin/cp", "-R", App, Unfinished) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
+            }
+            if (new DirectoryInfo(Unfinished).LinkTarget != null) throw new IOException("Rocket Foundry could not be copied, because it is only a link to another place.");
 
-        Clear();
-        string name = AppName + ".app";
-        for (int i = 2; Directory.Exists(Path.Combine(Folder, name)); i++) name = $"{AppName} {i}.app";   // an old one that couldn't be deleted
-        Directory.Move(work, Path.Combine(Folder, name));
-        LoaderFiles.WriteJson(Note, new JsonObject { ["app"] = name, ["madeFrom"] = Mark(App) });
-        report("The copy with the loader is ready");
+            // The copy starts without macOS asking about a download, so it has to be exactly what its makers signed.
+            if (Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", FromApple, Unfinished) != 0)
+                throw new InvalidOperationException("The files of this Rocket Foundry aren't the way its makers signed them. If it is being updated right now, wait a moment and try again. Otherwise something changed them, or the download is damaged: download the game again.");
+            report("Copied the game");
+            change(DataIn(Unfinished)!);
+            Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // last, because the loader's own files bring it along too
+
+            Clear(keepUnfinished: true);
+            string name = AppName + ".app";
+            for (int i = 2; Directory.Exists(Path.Combine(Folder, name)); i++) name = $"{AppName} {i}.app";   // an old one that couldn't be deleted
+            Directory.Move(Unfinished, Path.Combine(Folder, name));
+            LoaderFiles.WriteJson(Note, new JsonObject { ["app"] = name, ["madeFrom"] = mark });
+            report("The copy with the loader is ready");
+        }
+        catch
+        {
+            try { Delete(Unfinished); } catch { }   // half a copy only takes space
+            throw;
+        }
     }
 
     /// <summary>Takes the copy away. The note goes first: without it a copy that can't be deleted doesn't count any more.</summary>
-    public void Clear()
+    public void Clear(bool keepUnfinished = false)
     {
         if (!Directory.Exists(Folder)) return;
         File.Delete(Note);
-        foreach (string app in Directory.GetDirectories(Folder, "*.app"))
-            try { Directory.Delete(app, recursive: true); }
+        foreach (string old in Directory.GetDirectories(Folder).Where(d => !keepUnfinished || d != Unfinished))
+            try { Delete(old); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
@@ -108,8 +134,18 @@ public sealed class MacCopy
     public void Remove()
     {
         Clear();
-        if (Directory.Exists(Folder)) Directory.Delete(Folder, recursive: true);
         if (Directory.Exists(LoaderFiles.MacHome)) Directory.Delete(LoaderFiles.MacHome, recursive: true);
+        try { Delete(Folder); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"macOS didn't let this app delete the modded copy of the game. The rest is gone. To delete the copy too, choose Go, Go to Folder in the Finder, paste this and drag the folder to the Trash:\n\n{Folder}", e);
+        }
+    }
+
+    static void Delete(string dir)
+    {
+        if (new DirectoryInfo(dir).LinkTarget != null) File.Delete(dir);
+        else if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
     }
 
     static int Run(string program, params string[] args)
@@ -121,4 +157,13 @@ public sealed class MacCopy
         process.WaitForExit();
         return process.ExitCode;
     }
+
+    /// <summary>The path without any links in it, as macOS gives it for a running program.</summary>
+    static string Real(string path)
+    {
+        var buffer = new byte[4096];
+        return realpath(Encoding.UTF8.GetBytes(path + "\0"), buffer) == IntPtr.Zero ? path : Encoding.UTF8.GetString(buffer, 0, Array.IndexOf(buffer, (byte)0));
+    }
+
+    [DllImport("/usr/lib/libSystem.B.dylib")] static extern IntPtr realpath(byte[] path, [Out] byte[] resolved);
 }

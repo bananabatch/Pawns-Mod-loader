@@ -51,6 +51,9 @@ public sealed partial class Game
     /// at a made-up place, which can't be told apart, so that counts too.</summary>
     bool IsMine(string exe) => AppOf(exe) == GameDir || Pawns.Install.MacCopy.IsCopy(exe) || exe.Contains("/AppTranslocation/", StringComparison.Ordinal);
 
+    /// <summary>The game's updater is replacing the player's app. It isn't one of the running games, or "Kill game" would stop it halfway.</summary>
+    public static bool IsUpdating => Look(1000).Any(p => Pawns.Install.MacCopy.IsUpdate(p.Path));
+
     List<int> ProcessIds() => Look(3000).Where(p => IsMine(p.Path)).Select(p => p.Id).ToList();
 
     public Process Launch()

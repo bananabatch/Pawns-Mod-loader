@@ -9,6 +9,7 @@ namespace Pawns.Manager.Services;
 public static partial class Shell
 {
     static void Busy(string text, Action work) => work();   // done before anyone could read it
+    static bool CopyIsReady() => true;                       // only Macs have a copy
 
     const string LoaderMissing = "The loader folder that belongs next to PawnsModLoader.exe isn't there. If you opened the program from inside the zip, unzip all of it first.";
     const string HowToDeleteManager = "You can delete this manager's folder now, or open it again any time to reinstall.";

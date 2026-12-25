@@ -18,6 +18,27 @@ public static partial class Shell
 
     static void Quit() => NSApplication.SharedApplication.Terminate(null);
 
+    /// <summary>Before the game starts. After an update of the game its copy is made again without asking, because the player's
+    /// own game isn't touched by it.</summary>
+    static bool CopyIsReady()
+    {
+        if (Game.IsUpdating)
+        {
+            // Starting now would clean up the files the update still needs.
+            Dialog.Info("Rocket Foundry is being updated", "Wait until the game opens again and quit it. Then start it from here.");
+            return false;
+        }
+        return Loader != LoaderState.RemovedByUpdate || SwitchLoaderOn();
+    }
+
+    /// <summary>The player moved or deleted the game's app.</summary>
+    public static void ForgetGame()
+    {
+        Game = null;
+        NotifyChanged();
+        Ui.Run(SearchForGame);
+    }
+
     /// <summary>
     /// Runs something that takes a few seconds beside the window's own thread, with a small panel that says so. Nothing else
     /// can be clicked meanwhile. Returns when it is done, and throws what it threw.

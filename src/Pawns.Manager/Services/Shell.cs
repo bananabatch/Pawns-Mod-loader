@@ -121,7 +121,7 @@ public static partial class Shell
         Game = new Game(dir);
         // For another copy of the game, "a game update switched the loader off" would be wrong.
         if (Settings.GameDir.Length > 0 && !string.Equals(Settings.GameDir, Game.GameDir, StringComparison.OrdinalIgnoreCase))
-            Settings.WantLoaderOn = false;
+            Settings.WantLoaderOn = OperatingSystem.IsMacOS() && Game.Injector.IsHooked;   // on a Mac a moved game still has its copy
         Settings.GameDir = Game.GameDir;
         Settings.Save();
         NotifyChanged();
@@ -474,10 +474,6 @@ public static partial class Shell
     }
 
     // ---- Guards ---------------------------------------------------------------------------------------
-
-    /// <summary>On a Mac the loader runs in a copy of the game. After an update of the game that copy is made again without
-    /// asking, because the player's own game isn't touched by it.</summary>
-    static bool CopyIsReady() => !OperatingSystem.IsMacOS() || Loader != LoaderState.RemovedByUpdate || SwitchLoaderOn();
 
     static bool RequireGame()
     {

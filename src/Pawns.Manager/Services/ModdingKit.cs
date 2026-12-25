@@ -45,7 +45,7 @@ public static class ModdingKit
                 string text = new StreamReader(source, Encoding.UTF8).ReadToEnd();
                 entry.Write(Encoding.UTF8.GetBytes(text.Replace(PlaceholderGameDir, SecurityElement.Escape(gameDir.TrimEnd('\\', '/')))));
             }
-            else if (name.EndsWith("/pawns.json", StringComparison.Ordinal) && gameDir != null && Pawns.Shared.GameVersion.Read(gameDir) is { } version)
+            else if (name.EndsWith("/pawns.json", StringComparison.Ordinal) && gameDir != null && Shell.Game?.Version is { } version)
             {
                 string text = new StreamReader(source, Encoding.UTF8).ReadToEnd();
                 entry.Write(Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(text, "(\"gameVersion\": \")[^\"]*", "${1}" + version)));

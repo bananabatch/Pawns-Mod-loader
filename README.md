@@ -46,8 +46,9 @@ You need the Mac version of the game, so a Mac with an Apple chip and macOS 13 o
 5. Drop mod files (`.spacemod`, `.zip`, `.dll` or `.cs`) on the window, or double-click a `.spacemod` file.
 
 On a Mac the loader doesn't change your game. It makes a copy of it for mods, which takes almost no space, and starts that
-one. Both use the same saves. Opening Rocket Foundry yourself starts the normal game without code mods. Update the game
-there too; the copy is made again the next time you launch it from Pawns Mod Loader.
+one. Opening Rocket Foundry yourself starts the normal game without code mods. Both use the same saves, so don't open worlds
+that need code mods there. Update the game there, though: quit it afterwards and launch it from Pawns Mod Loader, which
+then makes a new copy.
 
 ### The app
 
@@ -107,7 +108,7 @@ On Linux, build the loader (`dotnet build src/Pawns.Loader -c Release -p:GameDir
 `dev/make-release.ps1` makes the zip for players in `dist/`: the program, the loader, the licenses, and the .NET files it
 needs in `dotnet/`, left as Microsoft signed them.
 
-On a Mac, build the loader the same way (`GameDir` is the path of `Rocket Foundry.app`), then run `dev/mac/build-app.sh` to
+On a Mac, build the loader the same way (`GameDir` is the path of `Rocket Foundry.app/`, with the slash at the end), then run `dev/mac/build-app.sh` to
 get the `.dmg` in `dist/`.
 
 ## Layout

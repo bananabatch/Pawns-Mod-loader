@@ -54,6 +54,9 @@ public sealed class Injector
     /// <summary>What to start: the game's folder, or on a Mac the copy with the loader while it is on.</summary>
     public string StartDir => mac != null && IsHooked ? mac.Copy! : GameDir;
 
+    /// <summary>The folder a mod project builds against: it has the data folder and, while the loader is on, the loader in it.</summary>
+    public string BuildDir => mac?.BuildDir ?? GameDir;
+
     public bool IsHooked => (mac == null || mac.IsCurrent) && IsPatched(Target);
     public bool HasLoaderFiles => mac?.WasMade ?? File.Exists(Path.Combine(LoaderDir, LoaderDll));
 
@@ -80,10 +83,10 @@ public sealed class Injector
                 throw new FileNotFoundException($"{LoaderDll} not found in \"{loaderSource}\"");
             if (mac != null)
             {
-                mac.Make((original, copy) =>
+                mac.Make(copy =>
                 {
                     CopyLoader(loaderSource, Path.Combine(copy, LoaderFolder));
-                    PatchFrom(Path.Combine(original, TargetDll), Path.Combine(copy, TargetDll));
+                    PatchFrom(Path.Combine(copy, TargetDll), Path.Combine(copy, TargetDll));   // still the original one here
                 }, Report);
                 Report("Hook on");
                 return;

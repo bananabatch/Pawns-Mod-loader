@@ -3,5 +3,5 @@ namespace Pawns.Manager.Services;
 
 static class Host
 {
-    public static void Init() => Pawns.Install.Injector.IsGameRunning = () => Shell.Game?.IsRunning ?? Game.RunningDir() != null;
+    public static void Init() => Pawns.Install.Injector.IsGameRunning = () => Game.IsUpdating || (Shell.Game?.IsRunning ?? Game.RunningDir() != null);
 }

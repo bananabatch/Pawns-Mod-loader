@@ -50,6 +50,7 @@ public sealed class MainWindow
     bool lastRunning, launching, updating;
     LoaderState lastLoader = (LoaderState)(-1);
     DateTime lastStatusWrite;
+    int gone;
 
     public MainWindow()
     {
@@ -192,6 +193,13 @@ public sealed class MainWindow
     {
         if (Shell.Game is not { } game) return;
         await Task.Run(Game.LookAgain);
+        if (!Directory.Exists(game.Injector.DataDir) || !File.Exists(game.ExePath))
+        {
+            // The game's updater takes the app away for a moment. If it stays away, the player moved it.
+            if (++gone > 40 && !Game.IsUpdating) Shell.ForgetGame();
+            return;
+        }
+        gone = 0;
         bool running = game.IsRunning;
         var loader = Shell.Loader;
         DateTime statusWrite = DateTime.MinValue;
