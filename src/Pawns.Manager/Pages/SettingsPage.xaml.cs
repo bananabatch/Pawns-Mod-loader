@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using Pawns.Install;
 using Pawns.Manager.Services;
 
 namespace Pawns.Manager.Pages;

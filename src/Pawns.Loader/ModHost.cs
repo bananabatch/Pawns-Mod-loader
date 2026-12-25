@@ -36,6 +36,7 @@ static class ModHost
         var bans = settings.Bans;
         var packages = PawnsPackage.ScanInstalled(modsRoot, scanProblems);
         foreach (var p in scanProblems) Log.Warn("Could not read mod " + p);
+        if (OperatingSystem.IsAndroid()) CodeStore.CleanUp(packages, settings);
 
         foreach (var package in packages)
         {
@@ -46,7 +47,7 @@ static class ModHost
             if (settings.IsDisabled(package.Id))
             {
                 entry.State = "disabled";
-                Log.Info($"{package.Id} {package.Version}: switched off in the manager, not loaded");
+                Log.Info($"{package.Id} {package.Version}: switched off in {Pawns.Loader.Entry.Place("the manager")}, not loaded");
                 continue;
             }
             if (bans.TryGetValue(package.Id, out string? reason))
@@ -59,7 +60,7 @@ static class ModHost
             if (!settings.IsApproved(package.Id, hash))
             {
                 entry.State = "needs-approval";
-                Log.Warn($"{package.Id} {package.Version}: code not approved yet. Open Pawns Mod Loader and allow it to run.");
+                Log.Warn($"{package.Id} {package.Version}: code not approved yet. Open {Pawns.Loader.Entry.Place("Pawns Mod Loader")} and allow it to run.");
                 continue;
             }
             if (!VersionAtLeast(Pawns.Loader.Entry.Version, package.MinLoaderVersion))
@@ -75,26 +76,28 @@ static class ModHost
             }
             if (GameVersion.Differs(package.GameVersion, Pawns.Loader.Entry.GameVersion))
                 Log.Warn($"{package.Id} {package.Version} was made for game version {package.GameVersion}, this is {Pawns.Loader.Entry.GameVersion}");
-            Load(entry);
+            Load(entry, hash);
         }
         StartGuard.Loading(null);
         Log.Info($"{LoadedCount} code mod(s) loaded, {entries.Count(e => e.Package.HasCode)} with code, {entries.Count} mods installed");
     }
 
-    static void Load(Entry entry)
+    static void Load(Entry entry, string hash)
     {
         var p = entry.Package;
         try
         {
             StartGuard.Loading(p.Id);
-            Resolver.AddModDirectory(p.CodeDirectory, p.Id);
-            var context = new PawnsModContext(p.Id, p.Name, p.Version, p.Directory, p.CodeDirectory);
+            // On a phone other apps may be able to change the mods folder, so the code runs from a copy only the game can reach.
+            string codeDirectory = OperatingSystem.IsAndroid() ? CodeStore.Protect(p, hash) : p.CodeDirectory;
+            Resolver.AddModDirectory(codeDirectory, p.Id);
+            var context = new PawnsModContext(p.Id, p.Name, p.Version, p.Directory, codeDirectory);
             entry.Context = context;
 
             foreach (string file in p.Assemblies)
             {
-                string path = Path.GetFullPath(Path.Combine(p.CodeDirectory, file));
-                if (!path.StartsWith(Path.GetFullPath(p.CodeDirectory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                string path = Path.GetFullPath(Path.Combine(codeDirectory, file));
+                if (!path.StartsWith(Path.GetFullPath(codeDirectory) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"assembly path \"{file}\" leaves the pawns folder");
                 var assembly = Pawns.Loader.Entry.GameContext.LoadFromAssemblyPath(path);
                 modAssemblies.Add(assembly);
@@ -190,7 +193,7 @@ static class ModHost
                     ["error"] = e.Error,
                 });
             }
-            LoaderFiles.WriteJson(LoaderFiles.Status(Pawns.Loader.Entry.LoaderDir), new JsonObject
+            LoaderFiles.WriteJson(LoaderFiles.Status(Pawns.Loader.Entry.SharedDir), new JsonObject
             {
                 ["loaderVersion"] = Pawns.Loader.Entry.Version,
                 ["processId"] = Environment.ProcessId,

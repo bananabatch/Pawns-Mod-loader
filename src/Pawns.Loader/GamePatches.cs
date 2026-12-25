@@ -26,6 +26,12 @@ static class GamePatches
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.CrashReporting"), "OnCleanQuit"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.DesktopRenderer"), "SwitchToOpenGL"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(typeof(SavegameStore), nameof(SavegameStore.LoadProgramLaunch)), postfix: nameof(LoadLaunchPostfix));
+#if PAWNS_ANDROID
+        try { PhoneMods.Apply(harmony); }
+        catch (Exception e) { Log.Error("Could not patch the main menu page: " + e); }
+        Patch(harmony, AccessTools.Method(typeof(MainMenu), "ShowUpdateDialog"), prefix: nameof(UpdateDialogPrefix));
+        Patch(harmony, AccessTools.Method(typeof(Bootstrap), nameof(Bootstrap._Notification)), postfix: nameof(NotificationPostfix));
+#endif
     }
 
     /// <summary>
@@ -60,6 +66,24 @@ static class GamePatches
 
     /// <summary>Closing the game while it is still starting isn't a crash, and neither is the game starting itself again with OpenGL.</summary>
     static void CleanQuitPostfix() => StartGuard.Finished();
+
+#if PAWNS_ANDROID
+    static bool menuReached;
+
+    /// <summary>Once the main menu is there, leaving the game counts as a good start: Android may end it any time after that.</summary>
+    static void NotificationPostfix(int what)
+    {
+        if (menuReached && what == Node.NotificationApplicationPaused) StartGuard.Finished();
+    }
+
+    /// <summary>The game's own popup leads to the normal game, which would end up beside this copy. False means ours is shown instead.</summary>
+    static bool UpdateDialogPrefix(MainMenu __instance)
+    {
+        // Caught out here: if a game update changes what UpdateNotice uses, it can't even start.
+        try { return !UpdateNotice.Show(__instance); }
+        catch (Exception e) { Log.Warn("Could not show the update popup, so the game shows its own: " + e.Message); return true; }
+    }
+#endif
 
     static void Patch(Harmony harmony, System.Reflection.MethodBase? target, string? prefix = null, string? postfix = null)
     {
@@ -115,12 +139,15 @@ static class GamePatches
 
     // ---- 2. Install code beside the content, and keep it when the game re-saves a mod ------------------
 
+    /// <summary>The files of a .pawns/ folder. FromBundle: the mod file brought them; else they are what was there before.</summary>
+    internal sealed record ModCode(Dictionary<string, byte[]> Files, bool FromBundle);
+
     /// <summary>
     /// Before the game installs a mod: take any .pawns/ files out of the bundle (so the game's content hash stays
     /// the same as a plain install), or, if there are none, remember the code of the version being replaced
     /// (the mod creator rebuilds mods from content only, and replacing the folder would delete the code).
     /// </summary>
-    static void InstallLockedPrefix(ModStore __instance, ref ModBundle bundle, out Dictionary<string, byte[]>? __state)
+    static void InstallLockedPrefix(ModStore __instance, ref ModBundle bundle, out ModCode? __state)
     {
         __state = null;
         try
@@ -130,7 +157,7 @@ static class GamePatches
             if (code.Count > 0)
             {
                 bundle = ModBundle.FromFiles(bundle.Files.Where(f => !code.ContainsKey(f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal));
-                __state = code;
+                __state = new ModCode(code, FromBundle: true);
                 return;
             }
 
@@ -140,9 +167,10 @@ static class GamePatches
             string codeDir = Path.Combine(home, File.ReadAllText(activeFile).Trim(), PawnsPackage.CodeFolder);
             if (!Directory.Exists(codeDir)) return;
 
-            __state = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            var kept = new Dictionary<string, byte[]>(StringComparer.Ordinal);
             foreach (string full in Directory.GetFiles(codeDir, "*", SearchOption.AllDirectories))
-                __state[PawnsPackage.CodeFolder + "/" + Path.GetRelativePath(codeDir, full).Replace(Path.DirectorySeparatorChar, '/')] = File.ReadAllBytes(full);
+                kept[PawnsPackage.CodeFolder + "/" + Path.GetRelativePath(codeDir, full).Replace(Path.DirectorySeparatorChar, '/')] = File.ReadAllBytes(full);
+            __state = new ModCode(kept, FromBundle: false);
         }
         catch (Exception e)
         {
@@ -150,26 +178,68 @@ static class GamePatches
         }
     }
 
-    /// <summary>After the game installs a mod: write the code into the new version folder if it has none.</summary>
-    static void InstallLockedPostfix(string __result, Dictionary<string, byte[]>? __state)
+    /// <summary>
+    /// After the game installs a mod: write the code into the version folder if it has none, or if the mod file brought other
+    /// code. The game itself doesn't see a difference in the code, so it keeps the old folder when only that changed.
+    /// On a PC a mod runs from that folder and may still load files from it, so there a running mod keeps its old code.
+    /// A phone runs mods from a copy.
+    /// </summary>
+    static void InstallLockedPostfix(string __result, ModCode? __state)
     {
         if (__state == null || string.IsNullOrEmpty(__result)) return;
         try
         {
             string codeDir = Path.Combine(__result, PawnsPackage.CodeFolder);
-            if (Directory.Exists(codeDir)) return;
-            foreach (var (rel, bytes) in __state)
+            string? id = Path.GetFileName(Path.GetDirectoryName(__result));
+            bool hasCode = Directory.Exists(codeDir);
+            bool otherCode = hasCode && __state.FromBundle && PawnsPackage.ContentHash(__state.Files)
+                != PawnsPackage.HashFiles(__result, path => path.StartsWith(PawnsPackage.CodeFolder + "/", StringComparison.Ordinal));
+            if (otherCode && !OperatingSystem.IsAndroid() && RunsFrom(__result))
             {
-                string full = Path.GetFullPath(Path.Combine(__result, rel.Replace('/', Path.DirectorySeparatorChar)));
-                if (!full.StartsWith(Path.GetFullPath(codeDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                File.WriteAllBytes(full, bytes);
+                Log.Warn($"{id} is running, so its new code was not installed. Close the game and add the mod file in the manager.");
             }
-            Log.Info($"Installed the code of {Path.GetFileName(Path.GetDirectoryName(__result))} ({__state.Count} file(s)); approve it in the manager");
+            else if (otherCode || !hasCode)
+            {
+                WriteCode(__result, __state.Files);
+                Log.Info($"Installed the code of {id} ({__state.Files.Count} file(s)); approve it in {Entry.Place("the manager")}");
+            }
+#if PAWNS_ANDROID
+            if (__state.FromBundle) PhoneMods.Imported(__result);
+#endif
         }
         catch (Exception e)
         {
             Log.Error("Could not write a mod's code: " + e.Message);
+        }
+    }
+
+    /// <summary>Whether a mod was started from this version folder this time. The game also installs into the folders of worlds.</summary>
+    static bool RunsFrom(string versionDir) => ModHost.Entries.Any(e => e.Context != null
+        && string.Equals(Path.GetFullPath(e.Package.Directory), Path.GetFullPath(versionDir), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Writes a .pawns/ folder beside the old one first and then swaps them, so there is never half of one.</summary>
+    static void WriteCode(string versionDir, Dictionary<string, byte[]> files)
+    {
+        string codeDir = Path.Combine(versionDir, PawnsPackage.CodeFolder);
+        string part = codeDir + "-" + Guid.NewGuid().ToString("N"), making = part + "-new", old = part + "-old";
+        try
+        {
+            foreach (var (rel, bytes) in files)
+            {
+                string full = Path.GetFullPath(Path.Combine(making, rel[(PawnsPackage.CodeFolder.Length + 1)..].Replace('/', Path.DirectorySeparatorChar)));
+                if (!full.StartsWith(Path.GetFullPath(making) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllBytes(full, bytes);
+            }
+            if (Directory.Exists(codeDir)) Directory.Move(codeDir, old);
+            try { Directory.Move(making, codeDir); }
+            catch when (Directory.Exists(old)) { Directory.Move(old, codeDir); throw; }
+        }
+        finally
+        {
+            // The old code only goes once there is a folder in its place again.
+            foreach (string rest in Directory.Exists(codeDir) ? new[] { making, old } : new[] { making })
+                try { if (Directory.Exists(rest)) Directory.Delete(rest, recursive: true); } catch { }
         }
     }
 
@@ -189,11 +259,14 @@ static class GamePatches
         {
             Log.MainThreadId = System.Environment.CurrentManagedThreadId;
             Log.GodotReady = true;
-            string godotRoot = System.IO.Path.GetFullPath(ProjectSettings.GlobalizePath("user://")).TrimEnd('\\', '/');
+            string godotRoot = System.IO.Path.GetFullPath(OperatingSystem.IsAndroid() ? AppPaths.Root : ProjectSettings.GlobalizePath("user://")).TrimEnd('\\', '/');
             if (!string.Equals(godotRoot, Entry.GameDataRoot.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
                 Log.Warn($"Game data folder is {godotRoot}, but code mods were looked for in {Entry.GameDataRoot}");
             ModHost.GameReady();
             Commands.Start(node.GetTree());
+#if PAWNS_ANDROID
+            Log.Info("Graphics: " + PhoneUi.Graphics());
+#endif
             Log.Info("Game ready");
         }
         catch (Exception e)
@@ -210,6 +283,11 @@ static class GamePatches
         Privacy.StopReports();
         // A few seconds on the menu, so a mod that crashes the first frames still counts as a failed start.
         __instance.GetTree().CreateTimer(4.0).Timeout += StartGuard.Finished;
+#if PAWNS_ANDROID
+        menuReached = true;
+        PhoneMods.MenuReady(__instance);
+        PhoneBans.MenuReady(__instance);
+#else
         try
         {
             var loaded = ModHost.Entries.Where(e => e.State == "loaded").Select(e => e.Package.Name).ToList();
@@ -240,6 +318,7 @@ static class GamePatches
         {
             Log.Warn("Could not add the main menu badge: " + e.Message);
         }
+#endif
         try { SafeModeNotice.Show(__instance); }
         catch (Exception e) { Log.Warn("Could not show the safe mode popup: " + e.Message); }
     }

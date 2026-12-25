@@ -39,6 +39,9 @@ public static partial class Shell
         if (dir != null) SetGame(dir);
     }
 
+    /// <summary>The marketplace list in use: the player's own address, or the official one.</summary>
+    public static string MarketplaceUrl => string.IsNullOrWhiteSpace(Settings.MarketplaceUrl) ? Marketplace.Official : Settings.MarketplaceUrl;
+
     /// <summary>A newer version of this program and the page to get it from, once the marketplace has said so.</summary>
     public static (string Version, string Page)? NewerLoader { get; private set; }
 
@@ -48,7 +51,7 @@ public static partial class Shell
     /// <summary>Asks the marketplace once for a newer loader and for banned mods.</summary>
     public static async Task ReadNews()
     {
-        try { (bans, NewerLoader) = await Marketplace.News(); }
+        try { (bans, NewerLoader) = await Marketplace.News(Version); }
         catch { return; }   // offline, or the marketplace is down: nothing to tell
         NotifyChanged();
 

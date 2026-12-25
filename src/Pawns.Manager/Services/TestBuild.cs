@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Pawns.Install;
 using Pawns.Shared;
 
 namespace Pawns.Manager.Services;
@@ -30,7 +31,7 @@ public static class TestBuild
     /// <summary>Which build there is. With a password this also unlocks it; without one it uses the key kept from last time.</summary>
     public static Task<Marketplace.Listing> Look(string? password = null) => Task.Run(async () =>
     {
-        string address = await Marketplace.TestBuildAddress() ?? throw new None();
+        string address = await Marketplace.TestBuildAddress(Shell.MarketplaceUrl) ?? throw new None();
         await using var file = await Marketplace.Open(address);
         var (listing, _, key, _) = Read(file, address, password);
         return listing;
@@ -39,7 +40,7 @@ public static class TestBuild
     /// <summary>Downloads and unlocks the build into a temporary file. The caller installs and deletes it.</summary>
     public static Task<(Marketplace.Listing Listing, string File)> Download() => Task.Run(async () =>
     {
-        string address = await Marketplace.TestBuildAddress() ?? throw new None();
+        string address = await Marketplace.TestBuildAddress(Shell.MarketplaceUrl) ?? throw new None();
         await using var file = await Marketplace.Open(address);
         var (listing, header, key, tag) = Read(file, address, null);
         byte[] build = LockedFile.ReadBuild(await Marketplace.ReadRest(file), header, key, tag);

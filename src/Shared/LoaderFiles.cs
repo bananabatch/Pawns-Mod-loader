@@ -33,6 +33,7 @@ public static class LoaderFiles
         static string Special(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
         if (OperatingSystem.IsWindows())
             return Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "Godot", "app_userdata", app);
+        if (OperatingSystem.IsAndroid()) return AndroidApp.GameUserData();
         if (OperatingSystem.IsMacOS())
             return Path.Combine(Special(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Godot", "app_userdata", app);
         // A Flatpak gets a data folder of its own; the game, outside it, uses the normal one.
@@ -72,6 +73,13 @@ public sealed class LoaderSettings
 
     public void Approve(string modId, string codeHash) => Approved[modId] = codeHash;
 
+    /// <summary>For a mod that was removed: if it comes back, its code has to be allowed again.</summary>
+    public void Forget(string modId)
+    {
+        Approved.Remove(modId);
+        SetDisabled(modId, false);
+    }
+
     public bool IsDisabled(string modId) => Disabled.Any(n => n?.GetValue<string>() == modId);
 
     public void SetDisabled(string modId, bool disabled)
@@ -92,6 +100,13 @@ public sealed class LoaderSettings
             return bans;
         }
         set => json["banned"] = new JsonObject(value.OrderBy(b => b.Key, StringComparer.Ordinal).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)b.Value)));
+    }
+
+    /// <summary>Which banned mods the player was already told about. Only used on a phone; the manager keeps its own list.</summary>
+    public IEnumerable<string> ToldBans
+    {
+        get => json["toldBans"] is JsonArray told ? told.OfType<JsonValue>().Select(n => n.TryGetValue<string>(out var s) ? s : "").ToList() : new List<string>();
+        set => json["toldBans"] = new JsonArray(value.Select(id => (JsonNode?)id).ToArray());
     }
 
     public string Theme

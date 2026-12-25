@@ -11,6 +11,8 @@ namespace Pawns.Loader;
 /// Safe mode. While the game starts, a file says so (starting.json, with the mod being loaded at that moment). It goes away
 /// once the main menu has been up for a few seconds, or when the game is closed normally. If it is still there at the next
 /// start, the last start crashed: that start leaves every code mod out, so a broken mod can't lock anyone out of the game.
+/// A phone also ends games that did nothing wrong, for example when the player swipes them away or the memory is needed.
+/// So there it takes two starts in a row that didn't finish, unless a mod was loading at that moment.
 /// </summary>
 static class StartGuard
 {
@@ -19,6 +21,10 @@ static class StartGuard
 
     /// <summary>The id of the mod that was loading when the last start crashed, if one was.</summary>
     public static string? Blamed { get; private set; }
+
+    static readonly int Limit = OperatingSystem.IsAndroid() ? 2 : 1;
+    /// <summary>How many starts in a row didn't finish before this one.</summary>
+    static int unfinished;
 
     static string file = "";
     static bool watching;
@@ -34,9 +40,21 @@ static class StartGuard
                 Log.Info("Another copy of the game is starting right now; its start file is left alone");
                 return;
             }
-            SafeMode = true;
-            Blamed = left["mod"]?.GetValue<string>();
-            Log.Warn("The last start crashed" + (Blamed == null ? "" : $" while {Blamed} was loading") + ". Safe mode: code mods are left out this time.");
+            unfinished = 1 + (left["unfinished"] is JsonValue n && n.TryGetValue<int>(out int before) ? before : 0);
+            string? loading = left["mod"]?.GetValue<string>();
+            string what = (Limit == 1 ? "The last start crashed" : $"The last start didn't finish ({unfinished} in a row)") + (loading == null ? "" : $" while {loading} was loading");
+            // When a mod was loading, that mod is most likely the reason. It doesn't get a second try, because after two failed
+            // starts the game also switches the phone to OpenGL, and it would stay there when the mod is long gone.
+            if (unfinished < Limit && loading == null)
+            {
+                Log.Warn(what + ". Code mods still run; if it happens again, they are left out once.");
+            }
+            else
+            {
+                SafeMode = true;
+                Blamed = loading;
+                Log.Warn(what + ". Safe mode: code mods are left out this time.");
+            }
         }
         watching = true;
         Loading(null);
@@ -47,7 +65,7 @@ static class StartGuard
     public static void Loading(string? modId)
     {
         if (!watching) return;
-        try { LoaderFiles.WriteJson(file, new JsonObject { ["processId"] = Environment.ProcessId, ["mod"] = modId }); }
+        try { LoaderFiles.WriteJson(file, new JsonObject { ["processId"] = Environment.ProcessId, ["mod"] = modId, ["unfinished"] = unfinished }); }
         catch (Exception e) { Log.Warn("Could not write starting.json: " + e.Message); }
     }
 

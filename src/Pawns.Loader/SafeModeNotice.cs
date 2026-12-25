@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
-using RocketFoundry.Engine;
 using RocketFoundry.UI;
 
 namespace Pawns.Loader;
@@ -37,14 +36,30 @@ static class SafeModeNotice
     {
         if (!GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
         UiModal modal = UiModal.Open(menu, "YOUR MODS ARE OFF", 480f);
+#if PAWNS_ANDROID
+        PhoneUi.KeepClear(modal);
+        Add(modal, "Last time, the game didn't finish starting"
+            + (blamed == null ? "" : $" while {blamed} was loading") + ". To be safe, it started without code mods this time.", 13, AppTheme.TextPrimary);
+#else
         Add(modal, blamed == null
             ? "Last time the game crashed or was closed by force while it was starting. To be safe, it started without code mods this time."
             : $"Last time the game crashed or was closed by force while {blamed} was loading. To be safe, it started without code mods this time.", 13, AppTheme.TextPrimary);
+#endif
         Add(modal, "Off right now: " + string.Join(", ", left.Take(6)) + (left.Count > 6 ? $" and {left.Count - 6} more" : "") + ".", 13, AppTheme.TextPrimary);
         Add(modal, "Their parts still show up, but they won't do anything, and craft a mod holds in place can fall. Restart before you open a world that uses them."
-            + (blamed == null ? "" : $" If it crashes again, switch {blamed} off in Pawns Mod Loader."), 12, AppTheme.TextSecondary);
+            + (blamed == null ? "" : $" If it crashes again, switch {blamed} off in {Entry.Place("Pawns Mod Loader")}."), 12, AppTheme.TextSecondary);
+#if PAWNS_ANDROID
+        // The game doesn't go back by itself, and picking Automatic does nothing while it is already picked.
+        if (PhoneUi.Graphics().Contains(";failed;"))
+            Add(modal, "The game now uses OpenGL ES for its graphics, because it didn't finish starting twice. If it ran fine before that and looks worse now, "
+                + "open the game's settings, set Graphics API to OpenGL ES and then back to Automatic, and restart the game.", 12, AppTheme.TextSecondary);
+#endif
         modal.AddAction("PLAY WITHOUT MODS", modal.Close);
-        modal.AddAction("RESTART WITH MODS", () => Restart(menu), primary: true);
+        modal.AddAction("RESTART WITH MODS", () =>
+        {
+            Log.Info("Safe mode: restarting with code mods");
+            GameRestart.Now(modal);
+        }, primary: true);
         Log.Info("Safe mode popup shown");
     }
 
@@ -53,15 +68,5 @@ static class SafeModeNotice
         Label label = UiKit.SansLabel(text, size, color);
         label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         modal.Content.AddChild(label);
-    }
-
-    /// <summary>Closes the game the normal way and starts it again, which is a start with every mod.</summary>
-    static void Restart(MainMenu menu)
-    {
-        Log.Info("Safe mode: restarting with code mods");
-        StartGuard.Finished();
-        OS.SetRestartOnExit(true, OS.GetCmdlineArgs());
-        if (Bootstrap.Instance is { } game) game.RequestQuit();
-        else menu.GetTree().Quit();
     }
 }

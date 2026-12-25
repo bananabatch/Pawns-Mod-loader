@@ -24,9 +24,11 @@ static class Commands
     {
         if (tree != null) return;
         tree = sceneTree;
-        Directory.CreateDirectory(LoaderFiles.Commands(Entry.LoaderDir));
+        // On a phone there is no manager, and other apps may be able to drop files there: only a test build listens.
+        if (OperatingSystem.IsAndroid() && !Entry.TestBuild) return;
+        Directory.CreateDirectory(LoaderFiles.Commands(Entry.SharedDir));
         // Commands left over from before the game started are stale.
-        foreach (string f in Directory.GetFiles(LoaderFiles.Commands(Entry.LoaderDir), "*.cmd")) TryDelete(f);
+        foreach (string f in Directory.GetFiles(LoaderFiles.Commands(Entry.SharedDir), "*.cmd")) TryDelete(f);
         tree.ProcessFrame += Poll;
         Log.Info("Listening for manager commands");
     }
@@ -38,7 +40,7 @@ static class Commands
         nextCheck = now + 0.5;
         try
         {
-            foreach (string file in Directory.GetFiles(LoaderFiles.Commands(Entry.LoaderDir), "*.cmd"))
+            foreach (string file in Directory.GetFiles(LoaderFiles.Commands(Entry.SharedDir), "*.cmd"))
             {
                 string command = Path.GetFileNameWithoutExtension(file);
                 string argument = "";
@@ -84,7 +86,7 @@ static class Commands
     {
         if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             name = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        string dir = Path.Combine(Entry.LoaderDir, "screenshots");
+        string dir = Path.Combine(Entry.SharedDir, "screenshots");
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, name + ".png");
         tree!.Root.GetViewport().GetTexture().GetImage().SavePng(path);

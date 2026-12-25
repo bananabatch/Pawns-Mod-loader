@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The in-game loader for Android: the same code as on a PC, plus a mods screen inside the game, because a phone has no manager window. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Pawns.Loader</AssemblyName>
+    <RootNamespace>Pawns.Loader</RootNamespace>
+    <Version>1.5.2</Version>
+    <DefineConstants>$(DefineConstants);PAWNS_ANDROID</DefineConstants>
+    <NoWarn>$(NoWarn);CS1591;IL3000</NoWarn>
+    <DebugType>none</DebugType>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <Import Project="..\GameReferences.props" />
+
+  <ItemGroup>
+    <Compile Include="..\Pawns.Loader\**\*.cs" Exclude="..\Pawns.Loader\obj\**;..\Pawns.Loader\bin\**" Link="Loader\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared.Install\ModInstaller.cs;..\Shared.Install\ModFile.cs;..\Shared.Install\CodeScan.cs;..\Shared.Install\Marketplace.cs" Link="Shared.Install\%(Filename)%(Extension)" />
+    <Reference Include="RocketFoundry.Rendering"><HintPath>$(GameDataDir)RocketFoundry.Rendering.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="RocketFoundry.PresentationModel"><HintPath>$(GameDataDir)RocketFoundry.PresentationModel.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Lib.Harmony" Version="2.4.3" />
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
+  </ItemGroup>
+</Project>

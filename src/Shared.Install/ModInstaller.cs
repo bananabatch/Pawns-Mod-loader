@@ -37,9 +37,15 @@ public static class ModInstaller
 
     public static Dictionary<string, byte[]> ReadArchive(string archivePath)
     {
+        using var stream = File.OpenRead(archivePath);
+        return ReadArchive(stream);
+    }
+
+    public static Dictionary<string, byte[]> ReadArchive(Stream archive)
+    {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         long total = 0;
-        using var zip = ZipFile.OpenRead(archivePath);
+        using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
         foreach (var entry in zip.Entries)
         {
             if (entry.FullName.EndsWith('/')) continue; // folder entry

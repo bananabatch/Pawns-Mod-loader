@@ -36,6 +36,23 @@ public static class ModFile
         return files.ContainsKey("mod.json") ? files : FromZip(files, Path.GetFileName(path), modsRoot, build);
     }
 
+    /// <summary>
+    /// The same for a file that is only there as bytes: a phone's file picker gives no name that can be relied on. The first
+    /// bytes say what it is, and a DLL is named after its own assembly.
+    /// </summary>
+    public static Dictionary<string, byte[]> Read(byte[] bytes, string modsRoot)
+    {
+        if (bytes.AsSpan().StartsWith("PK"u8))
+        {
+            var files = ModInstaller.ReadArchive(new MemoryStream(bytes));
+            return files.ContainsKey("mod.json") ? files : FromZip(files, "This zip", modsRoot, null);
+        }
+        if (!bytes.AsSpan().StartsWith("MZ"u8)) throw new InvalidDataException("This isn't a mod. A mod file ends in .spacemod, .zip or .dll.");
+        // The name becomes a file name, so nothing in it may lead out of the mod's folder.
+        string name = new string(Look("", bytes).Assembly.Select(c => char.IsLetterOrDigit(c) || c is '.' or '_' or '-' ? c : '_').ToArray()).TrimStart('.');
+        return Wrap(new(StringComparer.OrdinalIgnoreCase) { [name + ".dll"] = bytes }, name.Length > 0 ? name + ".dll" : "This file", modsRoot);
+    }
+
     /// <summary>A zip that isn't a .spacemod as it is: the mod may be in a folder, or there are only DLLs or source files.</summary>
     static Dictionary<string, byte[]> FromZip(Dictionary<string, byte[]> files, string zipName, string modsRoot, Builder? build)
     {
@@ -160,7 +177,7 @@ public static class ModFile
     }
 
     static byte[] Build(Builder? build, string name, IReadOnlyList<(string, string)> sources) =>
-        (build ?? throw new InvalidOperationException("Source files can only be added in the Pawns Mod Loader window."))(name, sources);
+        (build ?? throw new InvalidOperationException("Source files can only be added in the Pawns Mod Loader window on a PC."))(name, sources);
 
     static string Text(byte[] bytes) => new StreamReader(new MemoryStream(bytes), Encoding.UTF8).ReadToEnd();
 

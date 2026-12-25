@@ -19,18 +19,20 @@ public static class CodeScan
     /// <param name="Unusual">False for things plenty of ordinary mods do.</param>
     public sealed record Finding(string Text, bool Unusual);
 
-    const string Programs = "start other programs on your computer";
+    static readonly bool Phone = OperatingSystem.IsAndroid();
+    static readonly string Programs = Phone ? "open other apps or web pages" : "start other programs on your computer";
     const string Internet = "use the internet";
     const string Registry = "read or change Windows settings (the registry)";
+    const string Android = "use Android's own functions";
     const string Native = "call code outside the game and .NET";
     const string MoreCode = "load more code while it runs";
     const string Delete = "delete files";
     const string Write = "write files";
 
-    static readonly string[] Order = { Programs, Internet, Registry, Native, MoreCode, Delete, Write };
+    static readonly string[] Order = { Programs, Internet, Registry, Android, Native, MoreCode, Delete, Write };
     static readonly HashSet<string> Ordinary = new() { Write };
 
-    static readonly string[] OtherPrograms = { ".exe", ".com", ".scr", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".lnk", ".sys" };
+    static readonly string[] OtherPrograms = { ".exe", ".com", ".scr", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".lnk", ".sys", ".so", ".dex", ".jar", ".apk" };
 
     public static List<Finding> Folder(string codeDirectory)
     {
@@ -39,12 +41,15 @@ public static class CodeScan
         foreach (string path in Directory.GetFiles(codeDirectory, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal))
         {
             string name = Path.GetFileName(path);
-            if (OtherPrograms.Contains(Path.GetExtension(path).ToLowerInvariant()))
+            byte[] start = Start(path);
+            // For Linux and Android, whatever the name says: "ELF" is a program or library, "dex" is code for Android itself.
+            if (OtherPrograms.Contains(Path.GetExtension(path).ToLowerInvariant()) || start.AsSpan().SequenceEqual("\u007fELF"u8) || start.AsSpan().SequenceEqual("dex\n"u8))
             {
                 files.Add($"run a program or script it brings along: {name}");
                 continue;
             }
-            if (!IsProgramFile(path)) continue;
+            // Any Windows program or library starts with "MZ", and so does every .NET one.
+            if (!path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !start.AsSpan().StartsWith("MZ"u8)) continue;
             try
             {
                 using var module = ModuleDefinition.ReadModule(path, new ReaderParameters { ReadingMode = ReadingMode.Deferred });
@@ -59,12 +64,12 @@ public static class CodeScan
             .Concat(Order.Where(found.Contains).Select(t => new Finding(t, !Ordinary.Contains(t)))).ToList();
     }
 
-    /// <summary>Any Windows program or library starts with "MZ", whatever its name says.</summary>
-    static bool IsProgramFile(string path)
+    /// <summary>The first four bytes of a file, or fewer if it is shorter.</summary>
+    static byte[] Start(string path)
     {
-        if (path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) return true;
         using var stream = File.OpenRead(path);
-        return stream.ReadByte() == 'M' && stream.ReadByte() == 'Z';
+        var bytes = new byte[4];
+        return bytes[..stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)];
     }
 
     static void Look(ModuleDefinition module, HashSet<string> found)
@@ -79,8 +84,11 @@ public static class CodeScan
                 if (!method.HasBody) continue;
                 // A type asked for by name instead of being used openly.
                 foreach (Instruction i in method.Body.Instructions)
-                    if (i.OpCode == OpCodes.Ldstr && i.Operand is string { Length: > 8 and < 200 } text && text.StartsWith("System.", StringComparison.Ordinal))
-                        AddType(text.Split(',')[0].Trim(), found);
+                {
+                    if (i.OpCode != OpCodes.Ldstr || i.Operand is not string { Length: > 8 and < 200 } text) continue;
+                    if (text.StartsWith("System.", StringComparison.Ordinal) || text.StartsWith("Godot.", StringComparison.Ordinal)) AddType(text.Split(',')[0].Trim(), found);
+                    else if (text is "AndroidRuntime" or "JavaClassWrapper") found.Add(Android);   // Godot hands these out by name
+                }
             }
         }
     }
@@ -88,8 +96,13 @@ public static class CodeScan
     static void AddType(string type, HashSet<string> found)
     {
         if (type is "System.Diagnostics.Process" or "System.Diagnostics.ProcessStartInfo") found.Add(Programs);
-        else if (type.StartsWith("Microsoft.Win32.Registry", StringComparison.Ordinal)) found.Add(Registry);
-        else if (type is "System.Reflection.Emit.DynamicMethod" or "System.Reflection.Emit.AssemblyBuilder") found.Add(MoreCode);
+        else if (type.StartsWith("Microsoft.Win32.Registry", StringComparison.Ordinal))
+        {
+            if (!Phone) found.Add(Registry);   // there is none on a phone
+        }
+        else if (type is "System.Reflection.Emit.DynamicMethod" or "System.Reflection.Emit.AssemblyBuilder"
+                 or "Godot.GDScript" or "Godot.GDExtension" or "Godot.GDExtensionManager" or "Godot.GDExtensionManagerInstance") found.Add(MoreCode);
+        else if (type is "Godot.JavaClassWrapper" or "Godot.JavaClassWrapperInstance" or "Godot.JavaClass" or "Godot.JavaObject") found.Add(Android);
         else if (type is "System.Runtime.InteropServices.NativeLibrary") found.Add(Native);
         else if (type.StartsWith("System.Net.", StringComparison.Ordinal) && type is not ("System.Net.WebUtility" or "System.Net.HttpStatusCode")) found.Add(Internet);
         else if (type is "Godot.HttpRequest" or "Godot.HttpClient" or "Godot.WebSocketPeer" or "Godot.StreamPeerTcp" or "Godot.PacketPeerUdp"
@@ -106,6 +119,9 @@ public static class CodeScan
                 break;
             case "System.Reflection.Assembly" when member is "Load" or "LoadFrom" or "LoadFile" or "UnsafeLoadFrom":
             case "System.Runtime.Loader.AssemblyLoadContext" when member.StartsWith("LoadFrom", StringComparison.Ordinal):
+                found.Add(MoreCode);
+                break;
+            case "Godot.ProjectSettings" or "Godot.ProjectSettingsInstance" when member is "LoadResourcePack":
                 found.Add(MoreCode);
                 break;
             case "System.Runtime.InteropServices.Marshal" when member.StartsWith("GetDelegateForFunctionPointer", StringComparison.Ordinal):

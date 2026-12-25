@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Gtk;
+using Pawns.Install;
 using Pawns.Manager.Services;
 using Pawns.Shared;
 
@@ -27,7 +28,7 @@ sealed class MarketPage : Page
 
     public MarketPage()
     {
-        reload = Ui.IconButton("view-refresh-symbolic", "Reload the list", () => _ = Load(Marketplace.Url));
+        reload = Ui.IconButton("view-refresh-symbolic", "Reload the list", () => _ = Load(Shell.MarketplaceUrl));
         filter = new KindFilter(Fill);
         search.PlaceholderText = "Search mods";
         search.Hexpand = true;
@@ -55,7 +56,7 @@ sealed class MarketPage : Page
 
     public override void Opened()
     {
-        if (!loadedOnce) _ = Load(Marketplace.Url);
+        if (!loadedOnce) _ = Load(Shell.MarketplaceUrl);
         else Fill();
         loadedOnce = true;
     }
@@ -146,7 +147,7 @@ sealed class MarketPage : Page
         {
             temp = await Marketplace.Download(listing);
             Marketplace.RequireSameMod(listing, temp);
-            Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
+            Shell.InstallModFile(temp, fromMarketplace: Shell.MarketplaceUrl == Marketplace.Official);
         }
         catch (Exception e)
         {

@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Pawns.Install;
 using Pawns.Manager.Services;
 using Pawns.Shared;
 
@@ -25,7 +26,7 @@ public partial class MarketPage : UserControl
         {
             if (loadedOnce) { if (listings.Count > 0) Show(); return; }
             loadedOnce = true;
-            await Load(Marketplace.Url);
+            await Load(Shell.MarketplaceUrl);
         };
     }
 
@@ -97,7 +98,7 @@ public partial class MarketPage : UserControl
 
     async void OnReload(object sender, RoutedEventArgs e)
     {
-        await Load(Marketplace.Url);
+        await Load(Shell.MarketplaceUrl);
     }
 
     void OnFilter(object sender, RoutedEventArgs e)
@@ -122,7 +123,7 @@ public partial class MarketPage : UserControl
         {
             temp = await Marketplace.Download(view.Listing);
             Marketplace.RequireSameMod(view.Listing, temp);
-            Shell.InstallModFile(temp, fromMarketplace: Marketplace.Url == Marketplace.Official);
+            Shell.InstallModFile(temp, fromMarketplace: Shell.MarketplaceUrl == Marketplace.Official);
         }
         catch (Exception ex)
         {
