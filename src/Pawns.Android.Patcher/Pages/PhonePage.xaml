@@ -1,0 +1,175 @@
+<UserControl x:Class="Pawns.Android.Patcher.Pages.PhonePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Pawns.Android.Patcher.Controls">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,18" LastChildFill="False">
+            <Button x:Name="MainButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" MinWidth="140" Click="OnMain" />
+            <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" MinWidth="96" Click="OnStop" />
+        </DockPanel>
+
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid>
+                <!-- Lines stay short enough to read in a wide window. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition MaxWidth="640" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,16">
+                    <c:ProblemBox x:Name="Trouble" />
+                    <c:WorkView x:Name="Work" />
+                    <StackPanel x:Name="Idle">
+                        <TextBlock x:Name="Note" Style="{StaticResource Reading}" />
+                        <TextBlock x:Name="WithoutBackup" Style="{StaticResource Reading}">
+                            If you can do without the backup, <Hyperlink Click="OnWithoutBackup">update without one</Hyperlink>. Normally the worlds on the phone stay when the app is updated.
+                        </TextBlock>
+
+                        <!-- Before adb is here -->
+                        <StackPanel x:Name="ToolPanel">
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="The app is ready. To put it on your phone, this uses adb, Google's own small tool for Android phones, and that isn't on this computer yet." />
+                            <TextBlock Style="{StaticResource Reading}">
+                                Do you want to download it from Google now? It is about 8 MB, and <Hyperlink Click="OnTerms">Google's terms</Hyperlink> apply to it.
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="Windows may then ask whether adb.exe may use the network. It only needs that to find a phone over Wi-Fi, on private networks. With a cable you can say no." />
+                        </StackPanel>
+
+                        <StackPanel x:Name="PhonesPanel">
+                            <TextBlock x:Name="PhonesSay" Style="{StaticResource Reading}" Margin="0,0,0,8" />
+                            <ListBox x:Name="List" Style="{StaticResource PhoneList}" SelectionChanged="OnChoose" Margin="0,0,0,7" AutomationProperties.Name="Phones">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock Text="&#xE8EA;" FontFamily="{StaticResource IconFont}" FontSize="18" Width="34" VerticalAlignment="Center" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="14" />
+                                                <TextBlock Text="{Binding Says}" Style="{StaticResource Body}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock x:Name="AppSays" Style="{StaticResource Reading}" />
+
+                            <!-- The app on the phone is, or seems to be, signed with another key -->
+                            <TextBlock x:Name="SavedKeyLine" Style="{StaticResource Reading}">
+                                If you saved a copy of that key, <Hyperlink Click="OnUseKey">use the saved key</Hyperlink>. The app is then made again with it and fits over the one on the phone.
+                            </TextBlock>
+                            <TextBlock x:Name="RemoveLine" Style="{StaticResource Reading}">
+                                If you don't have it, the old app has to go first, and its worlds go with it. So
+                                <Hyperlink Click="OnBackUp">back up its worlds to this computer</Hyperlink> before anything else. Then remove
+                                <Run x:Name="OldName" /> on the phone yourself, like any other app, and press Check again. The patcher never removes it for you.
+                                If the phone asks whether to keep the app's data, don't keep it. Your worlds are in the backup, and as long as the data is
+                                there, Android goes on asking for the old key.
+                            </TextBlock>
+                            <TextBlock x:Name="LeftoverLine" Style="{StaticResource Reading}">
+                                If you don't have it, the data has to go as well, and its worlds go with it. So
+                                <Hyperlink Click="OnBackUp">back up its worlds to this computer</Hyperlink> before anything else. Then open Settings on the phone,
+                                go to Apps, choose <Run x:Name="LeftoverName" />, and uninstall it once more, this time without keeping its data. If it isn't in that
+                                list, <Hyperlink Click="OnGuide">the guide</Hyperlink> has another way, under “signed with another key”. Press Check again after that.
+                            </TextBlock>
+                            <TextBlock x:Name="BackupSays" Style="{StaticResource Reading}">
+                                The backup is in <Run x:Name="BackupName" /><Run x:Name="BackupHas" /> <Hyperlink Click="OnOpenBackup">Open the folder</Hyperlink>. <Run x:Name="BackupHow" />
+                            </TextBlock>
+
+                            <TextBlock x:Name="AnotherLine" Style="{StaticResource Reading}">
+                                Is it another phone? <Hyperlink Click="OnAnother">Show how to connect one</Hyperlink>.
+                            </TextBlock>
+
+                            <!-- How to connect one -->
+                            <StackPanel x:Name="ConnectPanel" Margin="0,6,0,8">
+                                <!-- Paired, but the search on the network doesn't find it -->
+                                <StackPanel x:Name="AddressPanel" Margin="0,0,0,18">
+                                    <TextBlock Style="{StaticResource Reading}"
+                                               Text="If Windows asked whether adb.exe may use the network, allow it on private networks. You can also type in the phone's address. It is on the page called Wireless debugging, under IP address and port, and it isn't the one from the window with the code." />
+                                    <StackPanel Orientation="Horizontal">
+                                        <StackPanel>
+                                            <Label Content="IP _address and port of the phone" Target="{Binding ElementName=PhoneAddress}" Foreground="{DynamicResource SubTextBrush}" Padding="0,0,0,5" />
+                                            <TextBox x:Name="PhoneAddress" Style="{StaticResource Field}" Width="200" HorizontalAlignment="Left" Padding="5,0" MaxLength="60" KeyDown="OnConnectKey" />
+                                        </StackPanel>
+                                        <Button Content="Connect" Style="{StaticResource GhostButton}" Margin="12,0,0,0" MinWidth="76" Height="33" Padding="16,0" VerticalAlignment="Bottom" Click="OnConnect" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="ConnectSays" Style="{StaticResource Body}" Margin="0,6,0,0" Foreground="{DynamicResource WarnBrush}" Visibility="Collapsed" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <RadioButton x:Name="ByCable" GroupName="Connect" Content="With a cable" Style="{StaticResource FilterButton}" IsChecked="True" Checked="OnWay" />
+                                    <RadioButton x:Name="ByWifi" GroupName="Connect" Content="Over Wi-Fi" Style="{StaticResource FilterButton}" Checked="OnWay" />
+                                </StackPanel>
+
+                                <DockPanel>
+                                    <TextBlock Text="1." Style="{StaticResource Number}" />
+                                    <TextBlock Style="{StaticResource Instruction}"
+                                               Text="On the phone, open Settings, then About phone, and tap Build number seven times. Samsung keeps it under Software information, and Xiaomi calls it OS version." />
+                                </DockPanel>
+
+                                <StackPanel x:Name="CablePanel">
+                                    <DockPanel>
+                                        <TextBlock Text="2." Style="{StaticResource Number}" />
+                                        <TextBlock Style="{StaticResource Instruction}"
+                                                   Text="Go back to Settings, open Developer options (often under System) and switch on USB debugging." />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Body}" Margin="22,0,0,8"
+                                               Text="On Samsung phones it can be greyed out. Then Auto Blocker is on, in Settings under Security and privacy. It has to be off while you install. Whether to do that is up to you, and you can switch it on again afterwards." />
+                                    <DockPanel>
+                                        <TextBlock Text="3." Style="{StaticResource Number}" />
+                                        <TextBlock Style="{StaticResource Instruction}"
+                                                   Text="Connect the phone to this computer with a cable, unlock it, and tap Allow when it asks about USB debugging." />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,6,0,10"
+                                               Text="On Xiaomi, Redmi and POCO phones, switch on Install via USB in Developer options as well, or they refuse the app." />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,0,0,10"
+                                               Text="Still not in the list? Unlock the phone, unplug it and plug it in again. Try another cable, because some can only charge, and another USB port. If nothing helps, choose Over Wi-Fi above." />
+                                </StackPanel>
+
+                                <StackPanel x:Name="WifiPanel">
+                                    <DockPanel>
+                                        <TextBlock Text="2." Style="{StaticResource Number}" />
+                                        <TextBlock Style="{StaticResource Instruction}"
+                                                   Text="Connect the phone to the same Wi-Fi as this computer. Then open Developer options in Settings (often under System), tap Wireless debugging and switch it on. This needs Android 11 or newer." />
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <TextBlock Text="3." Style="{StaticResource Number}" />
+                                        <TextBlock Style="{StaticResource Instruction}"
+                                                   Text="Tap Pair device with pairing code, leave that open on the phone, and type what it shows in here." />
+                                    </DockPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="22,8,0,6">
+                                        <StackPanel>
+                                            <Label Content="_IP address and port" Target="{Binding ElementName=Address}" Foreground="{DynamicResource SubTextBrush}" Padding="0,0,0,5" />
+                                            <TextBox x:Name="Address" Style="{StaticResource Field}" Width="200" Padding="5,0" MaxLength="60" KeyDown="OnPairKey" />
+                                        </StackPanel>
+                                        <StackPanel Margin="12,0,0,0">
+                                            <Label Content="Pairing _code" Target="{Binding ElementName=Code}" Foreground="{DynamicResource SubTextBrush}" Padding="0,0,0,5" />
+                                            <TextBox x:Name="Code" Style="{StaticResource Field}" Width="110" Padding="5,0" MaxLength="12" KeyDown="OnPairKey" />
+                                        </StackPanel>
+                                        <Button Content="Pair" Style="{StaticResource GhostButton}" Margin="12,0,0,0" MinWidth="76" Height="33" Padding="16,0" VerticalAlignment="Bottom" Click="OnPair" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="PairSays" Style="{StaticResource Body}" Margin="22,0,0,6" Foreground="{DynamicResource WarnBrush}" />
+                                    <TextBlock Style="{StaticResource Body}" Margin="0,6,0,10">
+                                        Once it is paired, the phone shows up in the list by itself, the next time too. If it doesn't, switch Wireless debugging off and on
+                                        again on the phone, or <Hyperlink Click="OnTypeAddress">type in its address</Hyperlink>.
+                                    </TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- The second way -->
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="Or save the app as a file" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="You can also copy the app file to your phone yourself and open it there. The file holds the game, so it is only for your own phone. Please don't pass it on. Android may warn you when you open it, or make you wait a while before it installs. On Samsung phones, Auto Blocker has to be off for it (in Settings, under Security and privacy)." />
+                            <TextBlock Style="{StaticResource Reading}">
+                                <Hyperlink Click="OnSaveFile">Save the app file instead</Hyperlink>
+                            </TextBlock>
+                            <TextBlock x:Name="SavedLine" Style="{StaticResource Reading}">
+                                Saved as <Run x:Name="SavedName" />. <Hyperlink Click="OnShowSaved">Show it in its folder</Hyperlink>.
+                                Copy it to the phone, open it there, and then <Hyperlink Click="OnGoOn">see how it goes on</Hyperlink>.
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

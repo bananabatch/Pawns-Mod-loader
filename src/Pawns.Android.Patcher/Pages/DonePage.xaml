@@ -1,0 +1,96 @@
+<UserControl x:Class="Pawns.Android.Patcher.Pages.DonePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Pawns.Android.Patcher.Controls">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,18" LastChildFill="False">
+            <Button x:Name="MainButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" MinWidth="120" Click="OnMain" />
+            <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" MinWidth="96" Click="OnStop" />
+        </DockPanel>
+
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid>
+                <!-- Lines stay short enough to read in a wide window. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition MaxWidth="640" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,16">
+                    <c:ProblemBox x:Name="Trouble" />
+                    <c:WorkView x:Name="Work" />
+                    <StackPanel x:Name="Idle">
+                        <TextBlock x:Name="How" Style="{StaticResource Reading}" FontWeight="SemiBold" />
+                        <TextBlock x:Name="StuckLine" Style="{StaticResource Reading}">
+                            If it is still missing, <Hyperlink Click="OnToReport">save a report</Hyperlink> and send it to us through <Hyperlink Click="OnProject">the project's page</Hyperlink>.
+                        </TextBlock>
+                        <TextBlock x:Name="PhoneLine" Style="{StaticResource Reading}" />
+                        <TextBlock x:Name="NoBackupLine" Style="{StaticResource Reading}" FontWeight="SemiBold"
+                                   Text="There is no backup, because no worlds were found in the app on the phone. If you have played in it, don't remove it: its worlds are somewhere the patcher can't reach." />
+                        <TextBlock x:Name="BackupSays" Style="{StaticResource Reading}">
+                            The backup of your worlds is in <Run x:Name="BackupName" /><Run x:Name="BackupHas" /> <Hyperlink Click="OnOpenBackup">Open the folder</Hyperlink>. <Run x:Name="BackupHow" />
+                        </TextBlock>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="Add mods" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}">
+                                Get a mod file onto the phone; its name ends in .spacemod. The free mods of the marketplace are on
+                                <Hyperlink Click="OnMods">this page</Hyperlink>, which you can also open in the phone's browser:
+                                github.com/bananabatch/pawns-marketplace, in the folder mods. Then open <Run x:Name="AppName" />, tap CODE MODS on the main menu,
+                                tap ADD A MOD and pick the file. The game asks before the code of a mod runs for the first time. Only allow code from people you trust.
+                            </TextBlock>
+                        </StackPanel>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="Bring your worlds along" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="You can copy your worlds and craft from the normal game into the modded one. It only goes in that direction, the normal game keeps its own, and what is in the modded one already is skipped. Save and close both games on the phone first." />
+                            <Button x:Name="WorldsButton" Content="Copy my _worlds" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="OnWorlds" />
+                            <TextBlock x:Name="WorldsSay" Style="{StaticResource Reading}" />
+                        </StackPanel>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="Back up your worlds" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="Before every update your worlds are copied to this computer. Do it here as well before you remove the app, because its worlds and mods can go with it. A backup has your worlds, craft and settings in it, but not your mods. Those have to be added again." />
+                            <Button x:Name="BackupButton" Content="_Back up my worlds" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="OnBackUp" />
+                        </StackPanel>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="When the game gets an update" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="The modded app doesn't update by itself. Open this patcher again, make the new version and put it over the old one. Your mods and worlds stay, and a backup of the worlds is made first." />
+                        </StackPanel>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="Keep your key" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}"
+                                       Text="Your app is signed with a key that only this computer has, and without it no update fits over the app on your phone, so keep a copy somewhere else and don't give it to anyone." />
+                            <Button x:Name="KeyButton" Content="Save a copy of my _key" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="OnSaveKey" />
+                            <TextBlock Style="{StaticResource Reading}">
+                                <Run x:Name="KeySays" />On a new computer, choose that copy in step 1 before you make the app.
+                            </TextBlock>
+                        </StackPanel>
+
+                        <StackPanel Style="{StaticResource Section}">
+                            <TextBlock Text="If something goes wrong" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}">
+                                Look into <Hyperlink Click="OnGuide">the guide</Hyperlink> first. It has answers to common problems.
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Reading}">
+                                A report holds the loader's log and what the phone noted down about the game, in one zip file. It is only saved on this computer.
+                                It can have the names of your mods and worlds in it, so look through it before you send it to someone or attach it to a post on
+                                <Hyperlink Click="OnProject">the project's page</Hyperlink>.
+                            </TextBlock>
+                            <Button x:Name="ReportButton" Content="Save a _report" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,0,0,14" Click="OnReport" />
+                            <TextBlock x:Name="ReportLine" Style="{StaticResource Reading}">
+                                Saved as <Run x:Name="ReportName" />. <Hyperlink Click="OnShowReport">Show it in its folder</Hyperlink>.
+                            </TextBlock>
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="You can switch USB debugging or Wireless debugging off again on the phone when you are finished here." />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

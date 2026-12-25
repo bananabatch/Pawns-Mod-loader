@@ -21,7 +21,7 @@ static class UpdateNotice
         UiModal modal = PhoneUi.Popup(menu, "UPDATE AVAILABLE");
         PhoneUi.Text(modal, news);
         PhoneUi.Text(modal, "This is a modded copy of the game, and it is updated separately. The normal download would put the normal game beside it, without your mods.");
-        PhoneUi.Text(modal, $"To play {latest.Version} with mods, this copy has to be made or downloaded again for the new version. Until then you can keep playing this one.");
+        PhoneUi.Text(modal, $"To play {latest.Version} with mods, open the Android patcher on your PC again. It makes the new version and puts it over this one, and your mods and worlds stay. Until then you can keep playing this one.");
         modal.AddAction("OK", () =>
         {
             UpdateChecker.Dismiss();

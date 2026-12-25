@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Pawns.Loader</AssemblyName>
     <RootNamespace>Pawns.Loader</RootNamespace>
-    <Version>1.5.2</Version>
+    <Version>1.5.3</Version>
     <DefineConstants>$(DefineConstants);PAWNS_ANDROID</DefineConstants>
     <NoWarn>$(NoWarn);CS1591;IL3000</NoWarn>
     <DebugType>none</DebugType>

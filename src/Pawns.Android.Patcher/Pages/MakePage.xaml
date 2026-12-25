@@ -1,0 +1,59 @@
+<UserControl x:Class="Pawns.Android.Patcher.Pages.MakePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:Pawns.Android.Patcher.Controls">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,18" LastChildFill="False">
+            <Button x:Name="MainButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" MinWidth="140" Click="OnMain" />
+            <Button x:Name="AgainButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Make it again" Margin="0,0,8,0" Click="OnAgain" />
+            <Button x:Name="StopButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="Cancel" MinWidth="96" Click="OnStop" />
+        </DockPanel>
+
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Grid>
+                <!-- Lines stay short enough to read in a wide window. -->
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition MaxWidth="640" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,16,16">
+                    <c:ProblemBox x:Name="Trouble" />
+                    <c:WorkView x:Name="Work" />
+                    <StackPanel x:Name="Idle">
+                        <TextBlock x:Name="Note" Style="{StaticResource Reading}" />
+                        <TextBlock x:Name="News" Style="{StaticResource Reading}" />
+                        <TextBlock Style="{StaticResource Reading}">
+                            This makes a second Rocket Foundry for your Android phone, one that can run code mods. It is put together here on your
+                            computer from the official game files. On the phone it sits beside the normal game under the name
+                            <Run x:Name="AppName" />, and the normal game and its worlds stay as they are.
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Reading}"
+                                   Text="The phone needs Android 10 or newer and has to be a 64-bit one, as nearly all recent phones are." />
+
+                        <TextBlock x:Name="KeyLine" Style="{StaticResource Reading}">
+                            Did you make the app on another computer before? <Hyperlink Click="OnUseKey">Use the key you saved there</Hyperlink>, or this one
+                            won't fit over the app on your phone.
+                        </TextBlock>
+
+                        <StackPanel x:Name="Downloads" Style="{StaticResource Section}">
+                            <TextBlock Text="What it downloads" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                            <TextBlock Style="{StaticResource Reading}" Margin="0,0,0,6">
+                                <Run x:Name="GameFiles" />, and Mono from nuget.org, the part of Microsoft's .NET that lets mods run on a phone.
+                            </TextBlock>
+                            <TextBlock x:Name="HowMuch" Style="{StaticResource Reading}" />
+                            <TextBlock x:Name="PickLine" Style="{StaticResource Reading}">
+                                Do you have the official APK of this version for 64-bit phones (arm64) already? <Hyperlink Click="OnPick">Choose the file</Hyperlink>
+                                and it isn't downloaded again.
+                            </TextBlock>
+                            <TextBlock x:Name="PickedLine" Style="{StaticResource Reading}">
+                                The Android game is taken from your file <Run x:Name="PickedName" />. <Hyperlink Click="OnUnpick">Download it instead</Hyperlink>.
+                            </TextBlock>
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="This is a fan project. It isn't made or supported by the developers of Rocket Foundry, so please don't send them problems with the modded app." />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

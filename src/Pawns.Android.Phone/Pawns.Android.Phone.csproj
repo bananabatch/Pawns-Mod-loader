@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Talks to the player's phone through adb. Plain .NET, so the command line and both managers can use it. -->
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -7,4 +8,8 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- dev/android/PhoneTest gives the phone link made-up answers instead of a real adb. -->
+    <InternalsVisibleTo Include="PhoneTest" />
+  </ItemGroup>
 </Project>

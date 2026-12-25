@@ -5,6 +5,10 @@ Harmony (Lib.Harmony 2.4.3)
 https://github.com/pardeike/Harmony
 ========================================================================
 
+The copy for Android phones is changed: it runs on Android's Linux core and
+keeps the markers of method signatures. src/Pawns.Harmony.Android in our source
+code has every change.
+
 MIT License
 
 Copyright (c) 2017 Andreas Pardeike
@@ -109,13 +113,55 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ========================================================================
-.NET 9 and Windows Presentation Foundation (in the Windows download)
+.NET 9 and Windows Presentation Foundation (in the Windows downloads)
 https://github.com/dotnet/runtime, https://github.com/dotnet/wpf
 ========================================================================
 
 Copyright (c) .NET Foundation and Contributors. Under the MIT License.
-Their license texts and notices are in the "dotnet licenses" folder of the
-download.
+Their license texts and notices are in the "dotnet" folder of the download.
+
+========================================================================
+Mono, .NET 9's runtime for Android, only in the modded phone app
+https://github.com/dotnet/runtime
+========================================================================
+
+It isn't in our download. The Android patcher gets Microsoft's package
+Microsoft.NETCore.App.Runtime.Mono.android-arm64 from nuget.org and puts it into
+the app on the player's own computer. The notices of the parts Mono itself is
+made of are in that package, in THIRD-PARTY-NOTICES.TXT.
+
+The MIT License (MIT)
+
+Copyright (c) .NET Foundation and Contributors
+
+All rights reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+========================================================================
+Android SDK Platform-Tools (adb), only used by the Android patcher
+https://developer.android.com/tools/releases/platform-tools
+========================================================================
+
+It isn't in our download either. When the player agrees, the patcher gets it
+from Google, unchanged, to talk to the phone. It comes under Google's terms, and
+its own notices are in the NOTICE.txt that Google packs with it.
 
 ========================================================================
 Gir.Core 0.8.1, only in the Linux app

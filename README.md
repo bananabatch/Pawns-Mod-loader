@@ -34,6 +34,13 @@ The app can use your files, because the game and its mods can be in any folder, 
 Flatpak, because that is how it starts and closes the game. So the Flatpak sandbox doesn't protect you from it, just as a normal
 program wouldn't. Mods with code run inside the game, outside the sandbox.
 
+### Android (first test version)
+
+The Android game can't run code mods. With the Android patcher, a Windows program, you make a second copy of it that can, for
+your own phone. The normal game stays as it is. You need a 64-bit phone with Android 10 or newer. Get
+`PawnsAndroidPatcher-…-windows.zip` from the [releases page](https://github.com/bananabatch/Pawns-Mod-loader/releases) and follow
+the **[Android guide](docs/ANDROID.md)**. It also says what mod makers have to know about phones.
+
 ### The app
 
 - **Home**: what state the loader and your mods are in, with links to what you might want next.

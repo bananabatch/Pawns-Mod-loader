@@ -1,0 +1,14 @@
+<UserControl x:Class="Pawns.Android.Patcher.Controls.WorkView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Visibility="Collapsed" Focusable="True" IsTabStop="False" FocusVisualStyle="{x:Null}">
+    <StackPanel Margin="0,6,0,0">
+        <TextBlock x:Name="Step" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <ProgressBar x:Name="Bar" Style="{StaticResource Progress}" Margin="0,14,0,8" AutomationProperties.Name="Progress" />
+        <DockPanel Margin="0,0,0,20">
+            <TextBlock x:Name="Percent" DockPanel.Dock="Right" Style="{StaticResource Body}" />
+            <TextBlock x:Name="Detail" Style="{StaticResource Body}" />
+        </DockPanel>
+        <TextBlock x:Name="Meanwhile" Style="{StaticResource Reading}" />
+    </StackPanel>
+</UserControl>

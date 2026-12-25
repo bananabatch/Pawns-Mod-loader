@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The window players make the phone app with: builds it, puts it on the phone and says how to go on. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AssemblyName>PawnsAndroidPatcher</AssemblyName>
+    <RootNamespace>Pawns.Android.Patcher</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Pawns Mod Loader for Android</Product>
+    <Company>Pawn</Company>
+    <AssemblyTitle>Pawns Mod Loader for Android</AssemblyTitle>
+    <Description>Makes a copy of Rocket Foundry for your own Android phone that can run code mods. Open source: https://github.com/bananabatch/Pawns-Mod-loader</Description>
+    <Copyright>Pawn. Open source under the MPL-2.0.</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!-- The manager's own look, so the two programs belong together. -->
+  <ItemGroup>
+    <Page Include="..\Pawns.Manager\Styles.xaml" Link="Styles.xaml" />
+    <Compile Include="..\Pawns.Manager\Services\Themes.cs" Link="Services\Themes.cs" />
+  </ItemGroup>
+
+  <!-- The pretend phone and the screenshots are for our desk only. -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Demo\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pawns.Android.Builder\Pawns.Android.Builder.csproj" />
+    <ProjectReference Include="..\Pawns.Android.Phone\Pawns.Android.Phone.csproj" />
+  </ItemGroup>
+
+  <!-- The licenses travel with the program. -->
+  <ItemGroup>
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

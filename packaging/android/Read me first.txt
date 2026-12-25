@@ -1,0 +1,20 @@
+Pawns Android Patcher {version}, a test version
+
+It makes a second Rocket Foundry on your Android phone, one that can run code mods. The normal game stays as it is.
+
+You need a 64-bit phone with Android 10 or newer, a USB cable that can carry data (or Wi-Fi, from Android 11 on), about
+2 GB free on this PC and about 2 GB free on the phone.
+
+1. Unzip this whole folder anywhere.
+2. Open {program} (leave the other files next to it) and follow what it says.
+
+It downloads the game from its official site and puts the modded copy together here on your PC. The first time takes a
+while. Keep the finished app to yourself: the game is in it, so it isn't ours or yours to share.
+
+Windows may warn that it doesn't know the program, because it isn't signed. Choose "More info", then "Run anyway",
+if you got it from https://github.com/bananabatch/Pawns-Mod-loader
+
+Everything else is in Guide.txt next to this file: adding mods, updating, your worlds, removing it, and what to do when
+something goes wrong.
+
+Pawns Mod Loader is made by a fan. It isn't made or supported by the developers of Rocket Foundry.
