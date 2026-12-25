@@ -168,6 +168,9 @@ public partial class SettingsPage : UserControl
         }
         testBusy = false;
         ShowTestBuild();
+        if (password == null || TestBuild.Unlocked) return;
+        TestPassword.Focus();   // it was off while checking; now another try can be typed right away
+        TestPassword.SelectAll();
     }
 
     void OnTestPassword(object sender, RoutedEventArgs e)

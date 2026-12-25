@@ -158,6 +158,9 @@ sealed class SettingsPage : Page
         }
         testBusy = false;
         ShowTestBuild();
+        if (password == null || TestBuild.Unlocked) return;
+        testPassword.GrabFocus();   // it was off while checking; now another try can be typed right away
+        testPassword.SelectRegion(0, -1);
     }
 
     async Task InstallTestBuild()

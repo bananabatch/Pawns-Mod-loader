@@ -18,7 +18,6 @@ type not the password
 key Return
 wait 3
 shot 25-wrong-password
-key ctrl+a
 type made up for this test
 key Return
 wait 3

@@ -3,7 +3,8 @@ wait 1
 shot 01-loader-on
 click 100 151
 wait 6
-click 1107 422
+click 527 91
+click 1107 203
 wait 4
 shot 02-install-question
 key Return
