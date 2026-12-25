@@ -30,3 +30,24 @@ host grep -c "made up" ~/.var/app/io.github.bananabatch.PawnsModLoader/config/Pa
 click 975 564
 wait 1
 shot 28-locked-again
+click 100 151
+wait 2
+shot 29-market
+click 1107 203
+wait 1
+shot 30-slow-download
+click 1107 291
+wait 1
+click 950 91
+type mod
+wait 1
+shot 31-both-after-a-search
+wait 8
+shot 32-slow-one-installed
+host ls ~/.local/share/godot/app_userdata/*/mods | grep test.slow || echo "The slow mod was not installed."
+wait 24
+shot 33-stuck-one-stopped
+key Escape
+wait 1
+shot 34-install-again
+host ls ~/.local/share/godot/app_userdata/*/mods | grep test.stuck || echo "The stuck mod was not installed, as it should be."

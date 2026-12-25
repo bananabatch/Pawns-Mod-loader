@@ -22,7 +22,7 @@ You need the Linux version of the game and [Flatpak](https://flatpak.org/setup/)
 1. Open the `.flatpak` file you downloaded with your software app, or install it in a terminal:
 
    ```
-   flatpak install --user PawnsModLoader-1.5.0-linux.flatpak
+   flatpak install --user PawnsModLoader-1.5.4-linux.flatpak
    ```
 
    The first time, this also downloads the GNOME parts the app uses, from Flathub.
