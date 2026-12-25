@@ -130,7 +130,8 @@ public static class ModFile
             // Only the DLLs that are mods run; the others are there for them to use.
             [".pawns/pawns.json"] = Json(new JsonObject
             {
-                ["minLoaderVersion"] = main.Kind == Kind.Patches ? "1.5.0" : "0.1.0",
+                ["minLoaderVersion"] = infos.Any(i => i.UsesConfigDirectory || i.Kind == Kind.Library && GameDlls.LooksLikeIt(i.Assembly)) ? "1.5.4"
+                    : main.Kind == Kind.Patches ? "1.5.0" : "0.1.0",
                 ["assemblies"] = new JsonArray(infos.Where(i => i.Kind is Kind.Mod or Kind.Patches).Select(i => (JsonNode)i.File).ToArray()),
             }),
         };
@@ -139,7 +140,7 @@ public static class ModFile
     }
 
     enum Kind { NotDotNet, Library, Patches, Mod }
-    sealed record Info(string File, Kind Kind, string Assembly = "", string Name = "", string Version = "", string Author = "");
+    sealed record Info(string File, Kind Kind, string Assembly = "", string Name = "", string Version = "", string Author = "", bool UsesConfigDirectory = false);
 
     static Info Look(string file, byte[] dll)
     {
@@ -156,7 +157,8 @@ public static class ModFile
             string assembly = module.Assembly.Name.Name, title = Says("AssemblyTitleAttribute"), company = Says("AssemblyCompanyAttribute");
             var version = module.Assembly.Name.Version;
             return new Info(file, kind, assembly, title.Length > 0 ? title : assembly, version.Major + version.Minor + version.Build > 0 ? version.ToString(3) : "1.0.0",
-                company == assembly ? "" : company);   // .NET fills in the project's name when the maker didn't say
+                company == assembly ? "" : company,   // .NET fills in the project's name when the maker didn't say
+                module.GetMemberReferences().Any(m => m.Name == "get_ConfigDirectory" && m.DeclaringType.FullName == "Pawns.Api.PawnsModContext"));
         }
     }
 

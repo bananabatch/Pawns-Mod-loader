@@ -165,7 +165,6 @@ public static class Marketplace
             {
                 HttpRequestException { StatusCode: { } code } => new IOException($"The server doesn't have the file right now (error {(int)code}). Try again later.", e),
                 HttpRequestException or TaskCanceledException => new IOException("The server didn't answer. Check your internet connection and try again.", e),
-                HttpIOException => new IOException("The connection broke before the download was finished. Try again.", e),
                 _ => e,
             };
         }

@@ -154,8 +154,8 @@ A build without errors doesn't show that a mod works. Until the log or the perso
 - Patch private methods by name, check that they were found, and log a warning if not.
 - Catch errors in anything that runs every frame, and log each one once.
 - Keep `Private="false"` on every game reference. Never pack the game's own DLLs, `GodotSharp.dll`,
-  `0Harmony.dll` or `Pawns.Loader.dll`. A DLL of your own may have a name that starts with `RocketFoundry`, as long as the
-  game has none with that name. Set `minLoaderVersion` to `1.5.4` if a helper DLL is named like that.
+  `0Harmony.dll` or `Pawns.Loader.dll`. A DLL of your own may have a name that starts with `RocketFoundry` or
+  `Godot`, as long as the game has none with that name. Set `minLoaderVersion` to `1.5.4` if a helper DLL is named like that.
 - Build interfaces from Godot's own controls and C# events. Don't write classes that inherit from Godot nodes, and don't
   add scenes or a Godot project: a mod is a plain C# library.
 - Save settings in `context.ConfigDirectory` with `JsonNode`, never in the mod's own folder.

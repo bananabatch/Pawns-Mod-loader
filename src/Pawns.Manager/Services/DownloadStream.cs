@@ -34,6 +34,7 @@ sealed class DownloadStream(HttpResponseMessage response, Stream source, IProgre
         {
             throw new IOException("Nothing arrived for 30 seconds, so the download was stopped. Check your internet connection and try again.");
         }
+        catch (IOException e) { throw new IOException("The connection broke before the download was finished. Try again.", e); }
         bytes += read;
         if (progress != null && (read == 0 || Environment.TickCount64 - lastReport >= 100))
         {

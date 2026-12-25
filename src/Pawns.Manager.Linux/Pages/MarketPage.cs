@@ -144,7 +144,8 @@ sealed class MarketPage : Page
             return row;
         }
         string action = installed == null ? "Install" : "Update";
-        var button = Ui.Button(action, () => _ = Install(listing), "suggested-action");
+        Button? button = null;
+        button = Ui.Button(action, () => _ = Install(listing, button!), "suggested-action");
         button.TooltipText = $"{action} {listing.Name}";
         row.AddSuffix(button);
         return row;
@@ -157,10 +158,11 @@ sealed class MarketPage : Page
         bar.Text = arrived.Bytes > 0 ? arrived.ToString() : "Downloading…";
     }
 
-    async Task Install(Marketplace.Listing listing)
+    async Task Install(Marketplace.Listing listing, Button button)
     {
         if (!Shell.RequireGameClosed("install a mod")) return;
         if (!downloading.TryAdd(listing.Id, default)) return;
+        button.Sensitive = false;   // gives up the focus, or the page would jump to the first mod when the rows are made again
         Fill();
         string? temp = null;
         try
