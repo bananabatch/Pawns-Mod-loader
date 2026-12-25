@@ -42,10 +42,12 @@ public static partial class Shell
         }
         // macOS may first ask the player whether this app may look into a folder. The window shouldn't wait for that answer.
         looking = Task.Run(InKnownPlaces);
-        if (((IAsyncResult)looking).AsyncWaitHandle.WaitOne(500) && looking.IsCompletedSuccessfully && looking.Result is { } found) SetGame(found);
+        if (!((IAsyncResult)looking).AsyncWaitHandle.WaitOne(500) || !looking.IsCompletedSuccessfully || looking.Result is not { } found) return;
+        looking = null;   // only good once: a later search is for a game that was moved
+        SetGame(found);
     }
 
-    /// <summary>On a Mac: the look at the known places that Init started.</summary>
+    /// <summary>On a Mac: the look at the known places that Init started, until its answer was used.</summary>
     static Task<string?>? looking;
 
     static string? InKnownPlaces() => Pawns.Manager.Services.Game.Validate(Settings.GameDir) ?? GameFinder.Nearby();

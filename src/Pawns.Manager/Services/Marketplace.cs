@@ -72,6 +72,8 @@ public static class Marketplace
     static (string Version, string Page)? NewerLoader(JsonObject root)
     {
         var loader = root["loader"] as JsonObject;
+        // Not every version comes out for Macs too, and not on the same day, so the list names theirs separately.
+        if (OperatingSystem.IsMacOS()) loader = loader?["mac"] as JsonObject;
         if (loader == null || S(loader, "version") is not { } version || S(loader, "page") is not { } page) return null;
         if (!Uri.TryCreate(page, UriKind.Absolute, out var address) || !IsAllowed(address)) return null;
         return System.Version.TryParse(version, out var newest) && System.Version.TryParse(Shell.Version, out var mine) && newest > mine

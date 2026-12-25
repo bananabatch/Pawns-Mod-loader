@@ -44,9 +44,10 @@ static class Ui
     public static void Failed(Exception e)
     {
         Console.Error.WriteLine(e);
-        StartLog.Say(e.ToString());
         // Something that goes wrong while drawing goes wrong every time. Once is enough.
-        if (told.Add(e.ToString())) Later(() => Dialog.Info("Something went wrong", e.Message));
+        if (!told.Add(e.ToString())) return;
+        StartLog.Say(e.ToString());
+        Later(() => Dialog.Info("Something went wrong", e.Message));
     }
 
     /// <summary>macOS decides between light and dark unless the player did.</summary>

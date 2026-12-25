@@ -62,8 +62,7 @@ public sealed partial class Game
     public Opening Launch()
     {
         seenAt = long.MinValue / 2;
-        string app = Injector.StartDir;
-        return new Opening(Task.Run(() => MacProgram.Run("/usr/bin/open", "-n", app)));
+        return new Opening(MacProgram.Begin("/usr/bin/open", "-n", Injector.StartDir));
     }
 
     /// <summary>macOS is opening the game. When it has a question for the player, this takes until the answer.</summary>

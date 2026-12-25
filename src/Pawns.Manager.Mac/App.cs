@@ -31,9 +31,6 @@ static class App
 [Register("PawnsAppDelegate")]
 sealed class AppDelegate : NSApplicationDelegate
 {
-    /// <summary>Mods the app was opened with: macOS hands them over before there is a window.</summary>
-    readonly List<string> waiting = new();
-
     public override void WillFinishLaunching(NSNotification notification) => Ui.Safely(MainMenu.Build);
 
     public override void DidFinishLaunching(NSNotification notification)
@@ -56,24 +53,16 @@ sealed class AppDelegate : NSApplicationDelegate
         }
         StartLog.Say("the window is there" + (Shell.Game == null ? ", the game isn't found yet" : ""));
         Ui.Later(() => StartLog.Say("ready"));
-        Ui.Run(Shell.SearchForGame);
-        Ui.Run(Shell.ReadNews);
-        Install(waiting);
+        Ui.Run(Shell.Start);
     }
 
-    static void Install(IEnumerable<string> paths)
-    {
-        foreach (string path in paths) Ui.Later(() => Shell.InstallModFile(path));
-    }
-
-    /// <summary>A mod was double-clicked in the Finder, or dropped on the app's icon.</summary>
+    /// <summary>A mod was double-clicked in the Finder, or dropped on the app's icon. macOS can do this before there is a window.</summary>
     public override void OpenUrls(NSApplication application, NSUrl[] urls)
     {
         var paths = new List<string>();
         foreach (var url in urls)
             if (url.IsFileUrl && url.Path is { } path && ModFile.CanAdd(path)) paths.Add(path);
-        if (Shell.Window == null) waiting.AddRange(paths);
-        else Install(paths);
+        Shell.Add(paths);
     }
 
     /// <summary>Clicking the app in the Dock.</summary>

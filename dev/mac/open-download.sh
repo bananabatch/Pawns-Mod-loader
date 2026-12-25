@@ -13,8 +13,13 @@ step() { echo; echo "== $*"; }
 check() { if eval "$2"; then echo "ok    $1"; else echo "WRONG $1"; bad=1; fi; }
 # A process proves nothing: macOS creates it before the question is answered. Only a window does.
 isopen() { "$RUNNER_TEMP/press" "$name" tree 2>/dev/null | grep -q '^ *AXWindow'; }
-start() { ( open "$1" > "$RUNNER_TEMP/open.txt" 2>&1; echo "open ended with $?" >> "$RUNNER_TEMP/open.txt" ) & }   # open waits as long as macOS asks
-wait_open() { for i in $(seq 1 "$1"); do isopen && { echo "a window after about $i s"; return 0; }; sleep 1; done; echo "no window after $1 s"; cat "$RUNNER_TEMP/open.txt"; return 1; }
+readies() { local n; n=$(grep -c 'ready$' "$log" 2>/dev/null); echo "${n:-0}"; }
+start() { was=$(readies); ( open "$1" > "$RUNNER_TEMP/open.txt" 2>&1; echo "open ended with $?" >> "$RUNNER_TEMP/open.txt" ) & }   # open waits as long as macOS asks
+# A window alone could be a message that something went wrong, so the start also has to be in the app's log.
+wait_open() {
+  for i in $(seq 1 "$1"); do isopen && [ "$(readies)" -gt "${was:-0}" ] && { echo "a window after about $i s"; return 0; }; sleep 1; done
+  echo "no window after $1 s"; cat "$RUNNER_TEMP/open.txt"; says "$name"; return 1
+}
 says() { "$RUNNER_TEMP/press" "$1" tree 2>&1 | grep -E "AXWindow|AXSheet|AXStaticText|AXButton|not running" | head -${2:-14}; }
 close() { pkill -x PawnsModLoader; pkill -x open; pkill -x CoreServicesUIAgent; sleep 2; }
 decided() { sudo log show --last "$1" --style compact --info --predicate 'process == "syspolicyd" OR process == "amfid" OR eventMessage CONTAINS[c] "translocat"' 2>/dev/null | grep -E 'GK |Prompt shown|rejecti|overrides|PolicyScanError|disallowed' | cut -c1-230 | tail -12; }
@@ -31,8 +36,7 @@ check "the .dmg opens" '[ -d "/Volumes/$name/$name.app" ]'; ls -1 "/Volumes/$nam
 step "dragged onto Applications, opened for the first time"
 osascript -e "with timeout of 60 seconds" -e "tell application \"Finder\" to duplicate (POSIX file \"/Volumes/$name/$name.app\" as alias) to (POSIX file \"/Applications\" as alias)" -e "end timeout" > /dev/null || cp -R "/Volumes/$name/$name.app" /Applications/
 xattr -rw com.apple.quarantine "0181;$mark" "$app"   # what a drag with the mouse leaves
-codesign --verify --deep --strict -vv "$app" 2>&1 | tail -2; spctl -a -vv -t exec "$app" 2>&1 | head -2
-find "$app" -type f \( -name "*.dylib" -o -path "*/MacOS/*" \) -print0 | while IFS= read -r -d '' f; do codesign --verify --strict "$f" || echo "BAD $f"; done
+check "the signature is whole" 'codesign --verify --deep --strict "$app"'; spctl -a -vv -t exec "$app" 2>&1 | head -2
 start "$app"; sleep 9; shot first-start; says CoreServicesUIAgent
 check "macOS stops it" '! isopen'; check "before any of its code runs" '[ ! -e "$log" ]'; decided 20s
 "$RUNNER_TEMP/press" CoreServicesUIAgent press Done; sleep 3; cat "$RUNNER_TEMP/open.txt"
@@ -48,14 +52,16 @@ pkill -x "System Settings"; pkill -x coreautha; pkill -x SecurityAgent; close
 step "approved"
 rm -rf "$app" "$mine"; ditto "/Volumes/$name/$name.app" "$app"; xattr -rw com.apple.quarantine "0181;$mark" "$app"; xattr -w com.apple.quarantine "01c1;$mark" "$app"
 start "$app"; check "it opens once it is approved" 'wait_open 40'; sleep 4; shot approved; where; says "$name" 30; decided 60s
-check "it says that there is no game" '"$RUNNER_TEMP/press" "$name" has "Rocket Foundry"'
-check "it wrote down that it is ready" 'grep -q "ready$" "$log"'
+nogame() { for i in $(seq 1 30); do "$RUNNER_TEMP/press" "$name" has "Game not found" > /dev/null && return 0; sleep 1; done; return 1; }   # it looks for up to 20 s
+check "it says that there is no game" nogame
 close; start "$app"; check "and a second time" 'wait_open 40'; sleep 2; shot approved-again; close
 
 step "approved, but opened from Downloads"
 low="$HOME/Downloads/$name.app"; ditto "/Volumes/$name/$name.app" "$low"; xattr -rw com.apple.quarantine "00c1;$mark" "$low"
-start "$low"; check "it opens from the read-only place macOS moves it to" 'wait_open 40'; shot moved; where; close
-xattr -rw com.apple.quarantine "01c1;$mark" "$low"; start "$low"; check "it opens from Downloads itself" 'wait_open 40'; shot downloads; where; says UserNotificationCenter; close; rm -rf "$low"
+start "$low"; check "it opens from the read-only place macOS moves it to" 'wait_open 40'; shot moved; where
+check "and it really ran there" 'where | grep -q /AppTranslocation/'; close
+xattr -rw com.apple.quarantine "01c1;$mark" "$low"; start "$low"; check "it opens from Downloads itself" 'wait_open 40'; shot downloads; where; says UserNotificationCenter
+check "and it really ran there" 'where | grep -q "/Downloads/$name.app/"'; close; rm -rf "$low"
 
 step "never downloaded"
 xattr -dr com.apple.quarantine "$app"; start "$app"; check "it opens" 'wait_open 40'; shot unmarked; close

@@ -41,10 +41,10 @@ You need the Mac version of the game, so a Mac with an Apple chip and macOS 13 o
 1. Move Rocket Foundry into your Applications folder and open it once, so macOS knows it.
 2. Open the `.dmg` file and drag Pawns Mod Loader into Applications.
 3. Open it from Applications. macOS stops it the first time, because we don't have a paid Apple developer account. If you
-   got it from this page: choose **Done**, open **System Settings**, **Privacy & Security**, scroll down and choose **Open
-   Anyway**. macOS asks once more: choose **Open Anyway** again, not "Move to Trash", and type your Mac's password. The button
-   is there for about an hour after you tried to open the app. On macOS 14 and older you can also hold Control, click the app
-   and choose **Open**.
+   got it from this page: close the message with **Done** (or **OK**), open **System Settings**, **Privacy & Security**,
+   scroll down and choose **Open Anyway**. The button is there for about an hour. macOS asks once more: choose **Open
+   Anyway** again, not "Move to Trash", and type your Mac's password. On macOS 14 and older you can also hold Control,
+   click the app and choose **Open**.
 4. Choose **Switch on** on the Home page, and start the game with **Launch game**.
 5. Drop mod files (`.spacemod`, `.zip`, `.dll` or `.cs`) on the window, or double-click a `.spacemod` file.
 

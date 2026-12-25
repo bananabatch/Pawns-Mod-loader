@@ -124,9 +124,27 @@ public static partial class Shell
     /// <summary>Opens the folder something is in, with it selected.</summary>
     public static void ShowInFinder(string path) => NSWorkspace.SharedWorkspace.ActivateFileViewer(new[] { NSUrl.CreateFileUrl(path) });
 
-    /// <summary>Mods dropped on the window. Installing asks questions, so the drag has to be over first.</summary>
-    public static void Dropped(IEnumerable<string> paths)
+    /// <summary>Mods that came before the app knew where the game is. Null once it has looked.</summary>
+    static List<string>? waiting = new();
+
+    /// <summary>What goes on once the window is there.</summary>
+    public static async Task Start()
     {
-        foreach (string path in paths) Ui.Later(() => InstallModFile(path));
+        try { await SearchForGame(); }
+        finally
+        {
+            var paths = waiting ?? new();
+            waiting = null;
+            Add(paths);
+        }
+        await ReadNews();
+    }
+
+    /// <summary>Mods dropped on the window or opened with the app. Installing asks questions, some of them about the game, so a drag
+    /// has to be over first, and the first search too.</summary>
+    public static void Add(IEnumerable<string> paths)
+    {
+        if (waiting != null) waiting.AddRange(paths);
+        else foreach (string path in paths) Ui.Later(() => InstallModFile(path));
     }
 }

@@ -24,7 +24,10 @@ mkdir build/mac/.background
 swift dev/mac/dmg-picture.swift build/mac/.background/picture.tiff
 hdiutil create -quiet -volname "Pawns Mod Loader" -srcfolder build/mac -ov -format UDRW build/open.dmg
 hdiutil attach -quiet -readwrite -noverify -noautoopen build/open.dmg
-osascript <<'END'
+for i in $(seq 1 30); do   # the Finder needs a moment to notice the new disk
+  [ "$(osascript -e 'tell application "Finder" to exists disk "Pawns Mod Loader"' 2>/dev/null)" = true ] && break; sleep 1
+done
+arrange() { osascript <<'END'
 with timeout of 120 seconds
   tell application "Finder" to tell disk "Pawns Mod Loader"
     open
@@ -46,9 +49,18 @@ with timeout of 120 seconds
   end tell
 end timeout
 END
+}
+arrange || { sleep 5; arrange; }
 sync; sleep 3
-[ -s "/Volumes/Pawns Mod Loader/.DS_Store" ] || { echo "the Finder didn't write down how the window looks"; exit 1; }
 rm -rf "/Volumes/Pawns Mod Loader/.fseventsd"
 hdiutil detach -quiet "/Volumes/Pawns Mod Loader" || { sleep 5; hdiutil detach -force "/Volumes/Pawns Mod Loader"; }
 hdiutil convert -quiet build/open.dmg -format UDZO -imagekey zlib-level=9 -ov -o "dist/PawnsModLoader-$version-mac.dmg"
+
+# What people get, looked at once more: the app is still whole, and the window knows its picture and where the icons go.
+hdiutil attach -quiet -readonly -nobrowse "dist/PawnsModLoader-$version-mac.dmg"
+codesign --verify --deep --strict "/Volumes/Pawns Mod Loader/Pawns Mod Loader.app"
+for what in Iloc 'pBBk|backgroundImageAlias'; do
+  LC_ALL=C grep -aqE "$what" "/Volumes/Pawns Mod Loader/.DS_Store" || { echo "the Finder didn't write down how the window looks ($what)"; exit 1; }
+done
+hdiutil detach -quiet "/Volumes/Pawns Mod Loader" || { sleep 5; hdiutil detach -force "/Volumes/Pawns Mod Loader"; }
 ls -l dist/*.dmg; find "$target" -maxdepth 3 | head -30

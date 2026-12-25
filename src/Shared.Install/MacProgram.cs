@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace Pawns.Install;
 
@@ -13,7 +14,14 @@ namespace Pawns.Install;
 public static class MacProgram
 {
     /// <summary>Runs a program and returns its exit code. What it prints goes nowhere.</summary>
-    public static int Run(string program, params string[] args) => Start("/dev/null", program, args);
+    public static int Run(string program, params string[] args) => Wait(program, Start("/dev/null", program, args));
+
+    /// <summary>Starts a program and returns at once. The task ends with its exit code.</summary>
+    public static Task<int> Begin(string program, params string[] args)
+    {
+        int id = Start("/dev/null", program, args);
+        return Task.Run(() => Wait(program, id));
+    }
 
     /// <summary>Runs a program and returns what it printed.</summary>
     public static string Read(string program, params string[] args)
@@ -21,15 +29,25 @@ public static class MacProgram
         string file = Path.GetTempFileName();
         try
         {
-            Start(file, program, args);
+            Wait(program, Start(file, program, args));
             return File.ReadAllText(file);
         }
         finally { File.Delete(file); }
     }
 
+    static int Wait(string program, int id)
+    {
+        const int Interrupted = 4;
+        int status;
+        while (waitpid(id, out status, 0) < 0)
+            if (Marshal.GetLastPInvokeError() is var error && error != Interrupted) throw new IOException($"{program}: {Marshal.GetPInvokeErrorMessage(error)}");
+        return (status & 0x7f) == 0 ? (status >> 8) & 0xff : -1;   // -1: something stopped it
+    }
+
+    /// <summary>Returns the new program's process id.</summary>
     static int Start(string output, string program, string[] args)
     {
-        const int ReadOnly = 0, WriteOnly = 1, Interrupted = 4;
+        const int ReadOnly = 0, WriteOnly = 1;
         const short ResetSignals = 0x04, NoneBlocked = 0x08, KeepFilesToMyself = 0x4000;
         IntPtr files = default, how = default;
         var argv = args.Prepend(program).Select(Marshal.StringToCoTaskMemUTF8).Append(IntPtr.Zero).ToArray();
@@ -45,10 +63,7 @@ public static class MacProgram
             Check(posix_spawnattr_setsigdefault(ref how, ref broken));
             Check(posix_spawnattr_setflags(ref how, ResetSignals | NoneBlocked | KeepFilesToMyself));
             Check(posix_spawn(out int id, program, ref files, ref how, argv, Marshal.ReadIntPtr(_NSGetEnviron())));
-            int status;
-            while (waitpid(id, out status, 0) < 0)
-                if (Marshal.GetLastPInvokeError() is var error && error != Interrupted) throw new IOException($"{program}: {Marshal.GetPInvokeErrorMessage(error)}");
-            return (status & 0x7f) == 0 ? (status >> 8) & 0xff : -1;   // -1: something stopped it
+            return id;
         }
         finally
         {

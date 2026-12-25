@@ -311,7 +311,7 @@ sealed class DropWindow : NSWindow
     public bool PerformDragOperation(INSDraggingInfo sender)
     {
         var mods = Mods(sender);
-        Shell.Dropped(mods);
+        Shell.Add(mods);
         return mods.Length > 0;
     }
 }

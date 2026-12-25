@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Pawns.Manager.Services;
 
@@ -21,7 +22,8 @@ static class StartLog
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(ManagerSettings.MacLog)!);
-            if (new FileInfo(ManagerSettings.MacLog) is { Exists: true, Length: > Longest } old) old.Delete();
+            if (new FileInfo(ManagerSettings.MacLog) is { Exists: true, Length: > Longest })
+                File.WriteAllText(ManagerSettings.MacLog, File.ReadAllText(ManagerSettings.MacLog)[^(Longest / 4)..]);
         }
         catch { }   // no log is no reason not to start
         string build = typeof(StartLog).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "?";
@@ -32,6 +34,7 @@ static class StartLog
     {
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         if (home.Length > 1) what = what.Replace(home, "~");
+        what = Regex.Replace(what, "/Volumes/(?!Pawns Mod Loader)[^/\"\n]+", "/Volumes/(a disk)");   // often named after its owner
         try { lock (gate) File.AppendAllText(ManagerSettings.MacLog, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}  {what}\n"); }
         catch { }
     }

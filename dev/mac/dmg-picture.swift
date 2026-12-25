@@ -11,6 +11,7 @@ func say(_ text: String, _ y: Double, _ size: Double, _ weight: NSFont.Weight, _
     for (i, part) in text.components(separatedBy: "**").enumerated() {
         line.append(NSAttributedString(string: part, attributes: [.font: NSFont.systemFont(ofSize: size, weight: i % 2 == 1 ? .semibold : weight), .foregroundColor: i % 2 == 1 ? ink : colour]))
     }
+    precondition(line.size().width < (x == nil ? wide - 40 : wide - 40 - x! - 12), "too wide: \(text)")
     line.draw(at: NSPoint(x: x ?? (wide - line.size().width) / 2, y: high - y - line.size().height))
 }
 
@@ -33,10 +34,10 @@ func picture(_ scale: Double) -> NSBitmapImageRep {
     NSColor.white.setFill(); box.fill(); NSColor(white: 0.86, alpha: 1).setStroke(); box.lineWidth = 1; box.stroke()
     let top = high - 190 + 14
     say("macOS stops it the first time", top, 14, .semibold, ink, x: 62)
-    for (i, step) in ["1.  Open it from Applications. macOS says it isn't opened: choose **Done**.",
-                      "2.  Open **System Settings**, **Privacy & Security**, and scroll down.",
-                      "3.  Choose **Open Anyway**, and **Open Anyway** again in the next question.",
-                      "4.  Type the password of your Mac or use Touch ID. After that it opens normally."].enumerated() {
+    for (i, step) in ["1.  Open it from Applications. macOS says no: choose **Done**, not Move to Trash.",
+                      "2.  Open **System Settings**, **Privacy & Security**, scroll down, choose **Open Anyway**.",
+                      "3.  macOS asks again: **Open Anyway** once more, then your Mac's password.",
+                      "On macOS 13 or 14: hold Control, click the app, choose **Open**, then **Open** again."].enumerated() {
         say(step, top + 27 + Double(i) * 26, 13, .regular, soft, x: 62)
     }
     NSGraphicsContext.restoreGraphicsState()
