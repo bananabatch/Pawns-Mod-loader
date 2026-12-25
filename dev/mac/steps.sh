@@ -3,6 +3,8 @@ check "it found the game by itself" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has
 p press "Switch on"; shot 02-loader-on; sleep 7; shot 03-loader-on-done
 check "the loader is on" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Loader on"'
 check "the player's game is untouched" 'codesign --verify --deep --strict "/Applications/Rocket Foundry.app"'
+copy="$home/game/Rocket Foundry.app"; sealed() { codesign --verify --deep --strict "$copy" && codesign -dv "$copy" 2>&1 | grep -q "Signature=adhoc"; }
+check "the copy has a signature of its own that fits" sealed; codesign -dvv "$copy" 2>&1 | grep -E "CodeDirectory|Signature|Sealed"
 
 p press "Mod Marketplace"; sleep 5; shot 04-market
 first=$(curl -sSf https://raw.githubusercontent.com/bananabatch/pawns-marketplace/main/mods.json | python3 -c 'import json,sys; print([m["name"] for m in json.load(sys.stdin)["mods"] if m["kind"]=="code"][-1])')
@@ -23,6 +25,19 @@ check "the app sees the game" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Game
 p press "Mod creator"; sleep 6; shot 13-mod-creator; open -a "Pawns Mod Loader"; sleep 2
 "$RUNNER_TEMP/press" "Pawns Mod Loader" press "Kill game" > /dev/null & sleep 2; shot 14-kill-question
 p press "Kill game"; sleep 6; check "the game is closed" '! running'; shot 15-after-kill
+check "the signature still fits after playing" sealed
+
+# A normal Mac looks at this copy even without the mark of a download. GitHub's Macs only do with it, so this is a stand-in.
+judge() { # app: what macOS says about it when it was downloaded
+  xattr -rw com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$1"; open -n "$1" > /dev/null 2>&1 & sleep 10
+  "$RUNNER_TEMP/press" CoreServicesUIAgent tree | grep AXStaticText; screencapture -x "$out/$2.png"
+  for b in Done Cancel OK; do "$RUNNER_TEMP/press" CoreServicesUIAgent press "$b" | grep -q pressed && break; done > /dev/null; pkill -f "$1/Contents/MacOS"; sleep 2
+}
+mkdir -p "$RUNNER_TEMP/judge"; new="$RUNNER_TEMP/judge/Rocket Foundry.app"; broken="$RUNNER_TEMP/judge/Broken.app"
+cp -c -R "$copy" "$new"; cp -c -R "$copy" "$broken"; echo " " >> "$broken/Contents/Resources/data_RocketFoundry_macos_arm64/RocketFoundry.deps.json"
+said=$(judge "$broken" 15a-broken); echo "$said"; check "macOS calls a copy damaged when its signature doesn't fit" 'echo "$said" | grep -q "damaged"'
+said=$(judge "$new" 15b-signed); echo "$said"; check "but not the copy as the app makes it" 'echo "$said" | grep -q "Rocket Foundry" && ! echo "$said" | grep -q "damaged"'
+rm -rf "$RUNNER_TEMP/judge"
 
 p press "Modding guide"; sleep 2; shot 16-guide
 p press "Settings"; shot 17-settings

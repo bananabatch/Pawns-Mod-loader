@@ -234,7 +234,7 @@ public sealed class MainWindow
             _ => ("Loader has no game", false),
         };
         loaderLine.Say(text, good ? "checkmark.circle.fill" : "exclamationmark.triangle.fill", good ? NSColor.SystemGreen : NSColor.SystemOrange);
-        gameLine.Say(game == null ? Shell.Searching ? "Looking for the game" : "Game not found" : running ? "Game running" : "Game not running",
+        gameLine.Say(game == null ? Shell.Searching ? "Looking for the game" : "Game not found" : running ? Game.IsOpening ? "Game starting" : "Game running" : "Game not running",
             running ? "checkmark.circle.fill" : "gamecontroller", running ? NSColor.SystemGreen : NSColor.SecondaryLabel);
 
         launchButton.Enabled = game != null && !running && !launching;

@@ -27,6 +27,8 @@ time run install "$app" "$here/src/Pawns.Loader/bin/Release/net9.0" || exit 1
 copy="$home/game/Rocket Foundry.app"; resources="$copy/Contents/Resources"
 check "the player's own game is untouched" whole
 check "nothing in the copy counts as a download" '! xattr -r "$copy" | grep -q quarantine'
+sealed() { codesign --verify --deep --strict "$copy" && codesign -dv "$copy" 2>&1 | grep -q "Signature=adhoc"; }
+check "the copy has a signature of its own that fits" sealed
 check "the copy is there and has the loader" '[ -f "$resources/data_RocketFoundry_macos_arm64/PawnsModLoader/Pawns.Loader.dll" ]'
 run status "$app"
 
@@ -58,6 +60,7 @@ echo > "$state/commands/open-mod-creator.cmd"; sleep 8; screencapture -x "$out/m
 echo > "$state/commands/quit.cmd"; sleep 6
 check "the game quits when asked" '[ -z "$(game)" ]'
 check "a normal quit isn't taken for a crash" '[ ! -f "$state/starting.json" ]'
+check "its signature still fits after it ran" sealed
 cp "$state/loader.log" "$state/status.json" "$out/" 2>/dev/null; cp "$state"/screenshots/*.png "$out/" 2>/dev/null
 
 echo "== killing it while it starts, then starting again: safe mode"

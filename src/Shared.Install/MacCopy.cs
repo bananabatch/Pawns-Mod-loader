@@ -46,8 +46,8 @@ public sealed class MacCopy
     /// <summary>The loader was switched on before, even if it is off now.</summary>
     public bool WasMade => Directory.Exists(Folder);
 
-    /// <summary>There is a copy, and the game it was made from hasn't been updated since.</summary>
-    public bool IsCurrent => Copy != null && Mark(App) is { } mark && Noted("madeFrom") == mark;
+    /// <summary>There is a copy, and the game it was made from hasn't been updated since. The first test version didn't sign its copies.</summary>
+    public bool IsCurrent => Copy != null && Mark(App) is { } mark && Noted("madeFrom") == mark && Noted("signed") != null;
 
     public static bool IsCopy(string path) => Path.GetFullPath(path) is var full
         && (full.StartsWith(Folder + "/", StringComparison.Ordinal) || full.StartsWith(Real(Folder) + "/", StringComparison.Ordinal));
@@ -102,14 +102,20 @@ public sealed class MacCopy
             if (MacProgram.Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", FromApple, Unfinished) != 0)
                 throw new InvalidOperationException("The files of this Rocket Foundry aren't the way its makers signed them. If it is being updated right now, wait a moment and try again. Otherwise something changed them, or the download is damaged: download the game again.");
             report("Copied the game");
+            var original = MacSeal.Look(Unfinished);
             change(DataIn(Unfinished)!);
-            MacProgram.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // last, because the loader's own files bring it along too
+            MacProgram.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // only now, because the loader's own files bring it along too
+
+            // macOS calls an app damaged when its files don't fit its signature, so the copy gets one that fits.
+            MacSeal.Renew(Unfinished, original);
+            if (MacProgram.Run("/usr/bin/codesign", "--verify", "--deep", "--strict", Unfinished) != 0)
+                throw new InvalidOperationException("The modded copy of the game could not be signed, and without that macOS would call it damaged. Your own Rocket Foundry is fine. Please report this.");
 
             Clear(keepUnfinished: true);
             string name = AppName + ".app";
             for (int i = 2; Directory.Exists(Path.Combine(Folder, name)); i++) name = $"{AppName} {i}.app";   // an old one that couldn't be deleted
             Directory.Move(Unfinished, Path.Combine(Folder, name));
-            LoaderFiles.WriteJson(Note, new JsonObject { ["app"] = name, ["madeFrom"] = mark });
+            LoaderFiles.WriteJson(Note, new JsonObject { ["app"] = name, ["madeFrom"] = mark, ["signed"] = "ad hoc" });
             report("The copy with the loader is ready");
         }
         catch

@@ -62,14 +62,23 @@ public sealed partial class Game
     public Opening Launch()
     {
         seenAt = long.MinValue / 2;
-        return new Opening(MacProgram.Begin("/usr/bin/open", "-n", Injector.StartDir));
+        string app = Injector.StartDir;
+        var open = MacProgram.Begin("/usr/bin/open", "-n", app);
+        opening = open;
+        Ui.Run(() => Shell.WasOpened(app, open));
+        return new Opening();
     }
 
-    /// <summary>macOS is opening the game. When it has a question for the player, this takes until the answer.</summary>
-    public sealed class Opening(Task<int> open) : IDisposable
+    static Task? opening;
+
+    /// <summary>macOS is still opening the game, or has a message about it for the player. The game's program is already there then.</summary>
+    public static bool IsOpening => opening is { IsCompleted: false };
+
+    /// <summary>What starting the game gives back on other systems. On a Mac Shell.WasOpened looks after a start that fails.</summary>
+    public sealed class Opening : IDisposable
     {
-        public bool HasExited => open.IsCompleted;
-        public int ExitCode => open.GetAwaiter().GetResult();
+        public bool HasExited => false;
+        public int ExitCode => 0;
         public void Dispose() { }
     }
 

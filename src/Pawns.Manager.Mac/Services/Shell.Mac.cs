@@ -31,6 +31,24 @@ public static partial class Shell
         return Loader != LoaderState.RemovedByUpdate || SwitchLoaderOn();
     }
 
+    /// <summary>Waits until macOS has opened the game, and says so when it didn't.</summary>
+    public static async Task WasOpened(string app, Task<int> open)
+    {
+        int code = await open;
+        NotifyChanged();
+        if (code == 0) return;
+        string why = await Task.Run(() => string.Join("\n", new[]
+        {
+            Pawns.Install.MacProgram.ReadAll("/usr/sbin/spctl", "-a", "-vv", "-t", "exec", app),
+            Pawns.Install.MacProgram.ReadAll("/usr/bin/codesign", "--verify", "--deep", "--strict", "-vv", app),
+            Pawns.Install.MacProgram.ReadAll("/usr/bin/xattr", "-l", app),
+        }));
+        StartLog.Say($"macOS didn't open the game ({code}):\n{why}");
+        Dialog.Info("macOS didn't open the game", Pawns.Install.MacCopy.IsCopy(app)
+            ? $"This was the copy with the loader. Your own Rocket Foundry is fine, and so are your saves.\n\nIn Settings you can choose \"Make the copy again\" and try once more. If that doesn't help, please send us this file:\n{ManagerSettings.MacLog}"
+            : "Try to open Rocket Foundry from the Finder. If that doesn't work either, download the game again.");
+    }
+
     /// <summary>The player moved or deleted the game's app.</summary>
     public static void ForgetGame()
     {

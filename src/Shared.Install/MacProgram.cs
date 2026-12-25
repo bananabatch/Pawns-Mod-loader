@@ -14,22 +14,27 @@ namespace Pawns.Install;
 public static class MacProgram
 {
     /// <summary>Runs a program and returns its exit code. What it prints goes nowhere.</summary>
-    public static int Run(string program, params string[] args) => Wait(program, Start("/dev/null", program, args));
+    public static int Run(string program, params string[] args) => Wait(program, Start("/dev/null", false, program, args));
 
     /// <summary>Starts a program and returns at once. The task ends with its exit code.</summary>
     public static Task<int> Begin(string program, params string[] args)
     {
-        int id = Start("/dev/null", program, args);
+        int id = Start("/dev/null", false, program, args);
         return Task.Run(() => Wait(program, id));
     }
 
     /// <summary>Runs a program and returns what it printed.</summary>
-    public static string Read(string program, params string[] args)
+    public static string Read(string program, params string[] args) => Read(false, program, args);
+
+    /// <summary>The same with its error messages, which is where Apple's programs say most.</summary>
+    public static string ReadAll(string program, params string[] args) => Read(true, program, args);
+
+    static string Read(bool errorsToo, string program, string[] args)
     {
         string file = Path.GetTempFileName();
         try
         {
-            Wait(program, Start(file, program, args));
+            Wait(program, Start(file, errorsToo, program, args));
             return File.ReadAllText(file);
         }
         finally { File.Delete(file); }
@@ -45,7 +50,7 @@ public static class MacProgram
     }
 
     /// <summary>Returns the new program's process id.</summary>
-    static int Start(string output, string program, string[] args)
+    static int Start(string output, bool errorsToo, string program, string[] args)
     {
         const int ReadOnly = 0, WriteOnly = 1;
         const short ResetSignals = 0x04, NoneBlocked = 0x08, KeepFilesToMyself = 0x4000;
@@ -57,7 +62,7 @@ public static class MacProgram
         {
             Check(posix_spawn_file_actions_addopen(ref files, 0, "/dev/null", ReadOnly, 0));
             Check(posix_spawn_file_actions_addopen(ref files, 1, output, WriteOnly, 0));
-            Check(posix_spawn_file_actions_addopen(ref files, 2, "/dev/null", WriteOnly, 0));
+            Check(errorsToo ? posix_spawn_file_actions_adddup2(ref files, 1, 2) : posix_spawn_file_actions_addopen(ref files, 2, "/dev/null", WriteOnly, 0));
             uint none = 0, broken = 1u << 12;   // SIGPIPE, which .NET ignores
             Check(posix_spawnattr_setsigmask(ref how, ref none));
             Check(posix_spawnattr_setsigdefault(ref how, ref broken));
@@ -84,6 +89,7 @@ public static class MacProgram
     [DllImport(Lib)] static extern int posix_spawn_file_actions_init(ref IntPtr files);
     [DllImport(Lib)] static extern int posix_spawn_file_actions_destroy(ref IntPtr files);
     [DllImport(Lib)] static extern int posix_spawn_file_actions_addopen(ref IntPtr files, int to, [MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags, ushort mode);
+    [DllImport(Lib)] static extern int posix_spawn_file_actions_adddup2(ref IntPtr files, int from, int to);
     [DllImport(Lib)] static extern int posix_spawnattr_init(ref IntPtr how);
     [DllImport(Lib)] static extern int posix_spawnattr_destroy(ref IntPtr how);
     [DllImport(Lib)] static extern int posix_spawnattr_setflags(ref IntPtr how, short flags);
