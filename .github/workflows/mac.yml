@@ -1,0 +1,25 @@
+name: Mac
+on:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+concurrency:
+  group: mac
+  cancel-in-progress: true
+jobs:
+  facts:
+    if: contains(github.event.head_commit.message, '[facts]')
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the game
+        run: |
+          mkdir -p "$RUNNER_TEMP/game"
+          curl -sSfL -o "$RUNNER_TEMP/game.zip" https://api.rocketfoundry.net/download/macos
+          ditto -x -k "$RUNNER_TEMP/game.zip" "$RUNNER_TEMP/game" && rm "$RUNNER_TEMP/game.zip"
+      - run: bash dev/mac/facts.sh "$RUNNER_TEMP/game/Rocket Foundry.app" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: facts, path: results, retention-days: 2, if-no-files-found: ignore }
