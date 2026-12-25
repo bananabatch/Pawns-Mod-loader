@@ -52,7 +52,7 @@ echo "== starting it"
 begin; sleep 14
 check "the game runs from the copy" '[ -n "$(game)" ]'
 echo "-- what macOS noted about it:"
-log show --last 2m --style compact --info --predicate 'process == "syspolicyd" OR process == "amfid" OR process == "XprotectService"' 2>/dev/null | grep -iE "rocket|modif|block|evaluat|reject|sealed|notariz" | sed -E 's/\([A-Z0-9]{10}\)|[A-Z0-9]{10}\.com/(id)/g; s/team[^,}]*/team (left out)/Ig' | cut -c1-260 | tail -25
+log show --last 2m --style compact --info --predicate 'process == "syspolicyd"' 2>/dev/null | grep -iE "rocket|modif|block|evaluat|reject|sealed|notariz" | sed -E 's/\([A-Z0-9]{10}\)|[A-Z0-9]{10}\.com/(id)/g; s/team[^,}]*/team (left out)/Ig' | cut -c1-260 | tail -25
 echo menu > "$state/commands/screenshot.cmd"; sleep 6; screencapture -x "$out/desktop.png"
 echo > "$state/commands/open-mod-creator.cmd"; sleep 8; screencapture -x "$out/mod-creator.png"
 echo > "$state/commands/quit.cmd"; sleep 6

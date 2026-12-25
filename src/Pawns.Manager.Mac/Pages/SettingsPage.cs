@@ -72,6 +72,7 @@ sealed class SettingsPage : Page
             _ => ("No game", $"Choose {Game.AppName} below first.", "Switch on"),
         };
         on.Enabled = state != LoaderState.NoGame;
+        on.BezelColor = state == LoaderState.On ? null : NSColor.ControlAccent;   // nothing to do while it works
         off.Hidden = state is not (LoaderState.On or LoaderState.Outdated or LoaderState.RemovedByUpdate);
         scroll.Relayout();
     }
