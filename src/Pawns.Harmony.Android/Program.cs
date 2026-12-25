@@ -86,6 +86,7 @@ sealed class PhoneHarmony
         LeaveOutExceptionHelper();
         RefreshCodeCache();
         KeepSignatureMarkers();
+        SkipAccessChecks();
         var changed = new MemoryStream();
         module.Write(changed);
         return changed.ToArray();
@@ -266,6 +267,60 @@ sealed class PhoneHarmony
     // ---- Helpers ----------------------------------------------------------------------------------------
 
     TypeDefinition Find(string name) => module.GetTypes().Single(t => t.FullName == name);
+
+    /// <summary>
+    /// A rewritten method lives in an assembly of its own. MonoMod asks .NET to let that assembly touch everything
+    /// (IgnoresAccessChecksTo), but Mono leaves "protected" members out of that, so using one throws MethodAccessException.
+    /// Mono has a switch for this on every method, skip_visibility: bit 13 of the flags at byte 32 of its MonoMethod (.NET 9,
+    /// 64-bit). The method's attributes are in the first two bytes; if they aren't, this Mono is laid out differently and is
+    /// left alone.
+    /// </summary>
+    void SkipAccessChecks()
+    {
+        MethodDefinition generate = Find("MonoMod.Utils.DMDCecilGenerator").Methods.Single(x => x.Name == "GenerateCore");
+        List<Instruction> ends = generate.Body.Instructions.Where(i => i.OpCode == OpCodes.Ret).ToList();
+        Expect(ends.Count == 1 && generate.ReturnType.FullName == typeof(MethodInfo).FullName, "making a rewritten method");
+
+        // static MethodInfo SkipAccessChecks(MethodInfo made)
+        TypeReference info = module.ImportReference(typeof(MethodInfo));
+        var skip = new MethodDefinition("SkipAccessChecks", MethodAttributes.Private | MethodAttributes.Static | MethodAttributes.HideBySig, info);
+        skip.Parameters.Add(new ParameterDefinition(info));
+        var handle = new VariableDefinition(module.ImportReference(typeof(RuntimeMethodHandle)));
+        var at = new VariableDefinition(module.TypeSystem.IntPtr);
+        skip.Body.InitLocals = true;
+        skip.Body.Variables.Add(handle);
+        skip.Body.Variables.Add(at);
+        MethodReference Get(Type type, string property) => module.ImportReference(type.GetProperty(property)!.GetMethod);
+        ILProcessor il = skip.Body.GetILProcessor();
+        Instruction end = il.Create(OpCodes.Ldarg_0);
+        // IntPtr at = made.MethodHandle.Value;
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Callvirt, Get(typeof(MethodBase), nameof(MethodBase.MethodHandle)));
+        il.Emit(OpCodes.Stloc, handle);
+        il.Emit(OpCodes.Ldloca, handle);
+        il.Emit(OpCodes.Call, Get(typeof(RuntimeMethodHandle), nameof(RuntimeMethodHandle.Value)));
+        il.Emit(OpCodes.Stloc, at);
+        // if (*(ushort*)at == (ushort)made.Attributes) *(uint*)(at + 32) |= 1 << 13;
+        il.Emit(OpCodes.Ldloc, at);
+        il.Emit(OpCodes.Ldind_U2);
+        il.Emit(OpCodes.Ldarg_0);
+        il.Emit(OpCodes.Callvirt, Get(typeof(MethodBase), nameof(MethodBase.Attributes)));
+        il.Emit(OpCodes.Conv_U2);
+        il.Emit(OpCodes.Bne_Un, end);
+        il.Emit(OpCodes.Ldloc, at);
+        il.Emit(OpCodes.Ldc_I4, 32);
+        il.Emit(OpCodes.Add);
+        il.Emit(OpCodes.Dup);
+        il.Emit(OpCodes.Ldind_U4);
+        il.Emit(OpCodes.Ldc_I4, 1 << 13);
+        il.Emit(OpCodes.Or);
+        il.Emit(OpCodes.Stind_I4);
+        // return made;
+        il.Append(end);
+        il.Emit(OpCodes.Ret);
+        generate.DeclaringType.Methods.Add(skip);
+        InsertBefore(generate.Body.GetILProcessor(), ends[0], Instruction.Create(OpCodes.Call, skip));
+    }
 
     static void Expect(bool asKnown, string what)
     {

@@ -15,7 +15,7 @@ if (-not $Project) { $Project = "$root\src\Pawns.Android.Patcher\Pawns.Android.P
 
 # The finished 0Harmony.dll as it was tried on a real phone. A changed tool, or another Harmony, gives another file: try that
 # one on a phone first, then put its SHA-256 here.
-$triedHarmony = '948cd2fd0a317f4640d8908e3a55a94cdf2fcad957adf5dd22ce1ae7fc5b339e'
+$triedHarmony = '59ec11f0cfd87302db63b89aaf787ae1e9c02f0310f9a4e131b3d6efec58ec81'
 $payload = 'Pawns.Loader.dll', 'Pawns.Android.dll', '0Harmony.dll', 'Mono.Cecil.dll'
 $icons = @{ 'icon.png' = 192; 'icon_background.png' = 432; 'icon_foreground.png' = 432; 'icon_monochrome.png' = 432 }
 # Libraries by others that may be in the zip. A new one needs its license in THIRD-PARTY-NOTICES.txt before it goes here.
@@ -160,7 +160,15 @@ foreach ($name in $icons.Keys) {
 
 # ---- The zip --------------------------------------------------------------------------------------------
 
-Compress-Archive -Path $folder -DestinationPath $zip -CompressionLevel Optimal
+# Not Compress-Archive: Windows PowerShell writes folder names with \ into the zip, and other systems then unpack it wrongly.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [IO.Compression.ZipFile]::Open($zip, 'Create')
+try {
+    foreach ($file in Get-ChildItem $folder -Recurse -File) {
+        $name = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name, 'Optimal')
+    }
+} finally { $archive.Dispose() }
 $hash = (Get-FileHash $zip).Hash.ToLowerInvariant()
 # With a plain line end, or "sha256sum -c" looks for a file with a name that isn't there.
 [IO.File]::WriteAllText("$zip.sha256", "$hash *$(Split-Path $zip -Leaf)`n")
