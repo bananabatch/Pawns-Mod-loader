@@ -238,6 +238,7 @@ public sealed class MainWindow
             running ? "checkmark.circle.fill" : "gamecontroller", running ? NSColor.SystemGreen : NSColor.SecondaryLabel);
 
         launchButton.Enabled = game != null && !running && !launching;
+        launchButton.BezelColor = launchButton.Enabled ? NSColor.ControlAccent : null;   // white on pale blue is hard to read on macOS 26
         killButton.Enabled = running;
         creatorButton.Enabled = game != null;
         open?.Refresh();
