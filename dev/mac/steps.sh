@@ -73,9 +73,18 @@ check "it closed itself after uninstalling" '! pgrep -x PawnsModLoader > /dev/nu
 check "nothing of it is left" '[ ! -d "$home" ] && [ ! -e ~/Library/Logs/PawnsModLoader.log ]'
 check "the player's game is still untouched" 'codesign --verify --deep --strict "/Applications/Rocket Foundry.app"'
 
-# the game in a place nobody would look: only the Mac's own search knows it
+# started by opening a mod: the app has to find the game before it asks about the mod
+sed 's/test\.opened/test.cold/' opened/mod.json > opened/cold.json && mkdir -p cold && mv opened/cold.json cold/mod.json && (cd cold && zip -q ../cold.spacemod mod.json)
+open -a "Pawns Mod Loader" cold.spacemod; sleep 14; shot 27-started-with-a-mod
+check "a mod can start the app and is added" '[ -d "$data/mods/test.cold" ] && grep -q "/Applications/Rocket Foundry.app" "$home/manager.json"'
+
+# the game is moved while the app is open, to a place that only the Mac's own search knows
 mkdir -p ~/Stuff && mv "/Applications/Rocket Foundry.app" ~/Stuff/ && mdimport ~/Stuff/*.app; sleep 8
 if mdfind "kMDItemFSName == 'Rocket Foundry*.app'" | grep -q /Stuff/; then
-  open -a "Pawns Mod Loader"; sleep 12; shot 27-game-elsewhere
-  check "it finds the game with the Mac's search" 'grep -q "/Stuff/Rocket Foundry.app" "$home/manager.json"'; pkill -x PawnsModLoader
+  for i in $(seq 1 30); do grep -q "/Stuff/" "$home/manager.json" && break; sleep 5; done; sleep 2; shot 28-game-moved
+  check "a game that was moved is found again" 'grep -q "/Stuff/Rocket Foundry.app" "$home/manager.json"'
+  check "without an error message" '! "$RUNNER_TEMP/press" "Pawns Mod Loader" has "Something went wrong"'
+  pkill -x PawnsModLoader; sleep 2; rm -rf "$home"; open -a "Pawns Mod Loader"; sleep 12; shot 29-game-elsewhere
+  check "it finds the game with the Mac's search" 'grep -q "/Stuff/Rocket Foundry.app" "$home/manager.json"'
 else echo "      (this Mac's search is off, so finding the game with it wasn't tried)"; fi
+pkill -x PawnsModLoader
