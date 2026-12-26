@@ -22,9 +22,10 @@ static class MacSeal
     const uint SuperBlob = 0xfade0cc0, CodeDirectory = 0xfade0c02, Requirements = 0xfade0c01, Cms = 0xfade0b01;
     const int HashSize = 32;
 
-    /// <summary>What a file looked like, to find out later which ones changed.</summary>
+    /// <summary>What a file looked like, to find out later which ones changed. The Finder's own .DS_Store files don't belong in the list.</summary>
     public static Dictionary<string, (long, DateTime)> Look(string app) =>
-        Directory.EnumerateFiles(Path.Combine(app, "Contents"), "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToDictionary(f => f.FullName, f => (f.Length, f.LastWriteTimeUtc));
+        Directory.EnumerateFiles(Path.Combine(app, "Contents"), "*", SearchOption.AllDirectories)
+            .Where(f => Path.GetFileName(f) != ".DS_Store").Select(f => new FileInfo(f)).ToDictionary(f => f.FullName, f => (f.Length, f.LastWriteTimeUtc));
 
     /// <summary>Signs an app again whose files differ from <paramref name="before"/>, when its signature was still right.</summary>
     public static void Renew(string app, string program, Dictionary<string, (long, DateTime)> before)

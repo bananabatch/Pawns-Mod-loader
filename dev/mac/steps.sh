@@ -31,7 +31,9 @@ check "the signature still fits after playing" sealed
 # A normal Mac looks at this copy even without the mark of a download. GitHub's Macs only do with it, so this is a stand-in.
 judge() { # app: what macOS says about it when it was downloaded
   xattr -rw com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$1"; open -n "$1" > /dev/null 2>&1 &
-  for i in $(seq 1 60); do sleep 1; "$RUNNER_TEMP/press" CoreServicesUIAgent tree | grep AXStaticText && break; done; screencapture -x "$out/$2.png"
+  for i in $(seq 1 90); do   # first it only shows that it is looking
+    sleep 1; text=$("$RUNNER_TEMP/press" CoreServicesUIAgent tree | grep -E 'AXStaticText "'); [ -n "$text" ] && ! echo "$text" | grep -q Verifying && { echo "$text"; break; }
+  done; screencapture -x "$out/$2.png"
   for b in Done Cancel OK; do "$RUNNER_TEMP/press" CoreServicesUIAgent press "$b" | grep -q pressed && break; done > /dev/null; sleep 2; pkill -f "$1/Contents/MacOS"; pkill -x CoreServicesUIAgent; sleep 2
 }
 mkdir -p "$RUNNER_TEMP/judge"; new="$RUNNER_TEMP/judge/Rocket Foundry.app"; broken="$RUNNER_TEMP/judge/Broken.app"
