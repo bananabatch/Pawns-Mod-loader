@@ -4,6 +4,7 @@ p press "Switch on"; shot 02-loader-on; sleep 7; shot 03-loader-on-done
 check "the loader is on" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Loader on"'
 check "the player's game is untouched" 'codesign --verify --deep --strict "/Applications/Rocket Foundry.app"'
 copy="$home/game/Rocket Foundry.app"; sealed() { codesign --verify --deep --strict "$copy" && codesign -dv "$copy" 2>&1 | grep -q "Signature=adhoc"; }
+check "nothing in the copy counts as a download" '! xattr -r -s "$copy" | grep -q quarantine'
 check "the copy has a signature of its own that fits" sealed; codesign -dvv "$copy" 2>&1 | grep -E "CodeDirectory|Signature|Sealed"
 
 p press "Mod Marketplace"; sleep 5; shot 04-market
@@ -29,9 +30,9 @@ check "the signature still fits after playing" sealed
 
 # A normal Mac looks at this copy even without the mark of a download. GitHub's Macs only do with it, so this is a stand-in.
 judge() { # app: what macOS says about it when it was downloaded
-  xattr -rw com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$1"; open -n "$1" > /dev/null 2>&1 & sleep 10
-  "$RUNNER_TEMP/press" CoreServicesUIAgent tree | grep AXStaticText; screencapture -x "$out/$2.png"
-  for b in Done Cancel OK; do "$RUNNER_TEMP/press" CoreServicesUIAgent press "$b" | grep -q pressed && break; done > /dev/null; pkill -f "$1/Contents/MacOS"; sleep 2
+  xattr -rw com.apple.quarantine "0181;$(printf %x "$(date +%s)");Safari;" "$1"; open -n "$1" > /dev/null 2>&1 &
+  for i in $(seq 1 60); do sleep 1; "$RUNNER_TEMP/press" CoreServicesUIAgent tree | grep AXStaticText && break; done; screencapture -x "$out/$2.png"
+  for b in Done Cancel OK; do "$RUNNER_TEMP/press" CoreServicesUIAgent press "$b" | grep -q pressed && break; done > /dev/null; sleep 2; pkill -f "$1/Contents/MacOS"; pkill -x CoreServicesUIAgent; sleep 2
 }
 mkdir -p "$RUNNER_TEMP/judge"; new="$RUNNER_TEMP/judge/Rocket Foundry.app"; broken="$RUNNER_TEMP/judge/Broken.app"
 cp -c -R "$copy" "$new"; cp -c -R "$copy" "$broken"; echo " " >> "$broken/Contents/Resources/data_RocketFoundry_macos_arm64/RocketFoundry.deps.json"
@@ -44,6 +45,10 @@ p press "Settings"; shot 17-settings
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 2; shot 18-dark-settings
 p press "Mods"; shot 19-dark-mods; p press "Mod Marketplace"; sleep 2; shot 20-dark-market; p press "Home"; shot 21-dark-home
 osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'; sleep 1
+
+# a copy from the first test version, which macOS calls damaged
+cp "$home/game/copy.json" copy.json; python3 -c 'import json,sys; p=sys.argv[1]; j=json.load(open(p)); del j["signed"]; json.dump(j,open(p,"w"))' "$home/game/copy.json"; sleep 5
+check "a copy without its own signature has to be made again" '"$RUNNER_TEMP/press" "Pawns Mod Loader" has "Loader needs a new copy"'; cp copy.json "$home/game/copy.json"; sleep 4
 
 # the game's updater takes the app away for a moment, and then it is a new one
 mv "/Applications/Rocket Foundry.app" /Applications/away; sleep 6; mv /Applications/away "/Applications/Rocket Foundry.app"; sleep 4

@@ -15,30 +15,30 @@ namespace Pawns.Install;
 /// Gives the modded copy of the game a valid signature of its own. Every Mac app has a list of what is in its files, and macOS
 /// calls an app damaged when a file isn't what the list says. The copy has changed files, so the list is brought up to date and
 /// signed again. Such a signature names nobody ("ad hoc"), like the one of an app somebody builds on their own Mac.
-/// Apple's codesign could do this too, but only on Macs with Apple's developer tools.
+/// Apple's codesign does the same, but on some versions of macOS only with Apple's developer tools.
 /// </summary>
 static class MacSeal
 {
     const uint SuperBlob = 0xfade0cc0, CodeDirectory = 0xfade0c02, Requirements = 0xfade0c01, Cms = 0xfade0b01;
-    const int PageBits = 12, HashSize = 32;
+    const int HashSize = 32;
 
     /// <summary>What a file looked like, to find out later which ones changed.</summary>
     public static Dictionary<string, (long, DateTime)> Look(string app) =>
         Directory.EnumerateFiles(Path.Combine(app, "Contents"), "*", SearchOption.AllDirectories).Select(f => new FileInfo(f)).ToDictionary(f => f.FullName, f => (f.Length, f.LastWriteTimeUtc));
 
     /// <summary>Signs an app again whose files differ from <paramref name="before"/>, when its signature was still right.</summary>
-    public static void Renew(string app, Dictionary<string, (long, DateTime)> before)
+    public static void Renew(string app, string program, Dictionary<string, (long, DateTime)> before)
     {
         string contents = Path.Combine(app, "Contents"), list = Path.Combine(contents, "_CodeSignature", "CodeResources");
         var now = Look(app);
-        UpdateList(list, contents, now.Where(f => !before.TryGetValue(f.Key, out var was) || was != f.Value).Select(f => f.Key), before.Keys.Where(f => !now.ContainsKey(f)));
+        UpdateList(list, contents, now.Where(f => !before.TryGetValue(f.Key, out var was) || was != f.Value).Select(f => f.Key).Order(StringComparer.Ordinal), before.Keys.Where(f => !now.ContainsKey(f)));
 
         // Apple's own check mark for the original. It doesn't fit the copy.
         string ticket = Path.Combine(contents, "CodeResources");
         if (File.Exists(ticket)) File.Delete(ticket);
 
         string info = Path.Combine(contents, "Info.plist");
-        SignProgram(Directory.GetFiles(Path.Combine(contents, "MacOS")).Single(), File.ReadAllBytes(info), File.ReadAllBytes(list));
+        SignProgram(Path.Combine(contents, "MacOS", program), File.ReadAllBytes(info), File.ReadAllBytes(list));
     }
 
     /// <summary>Puts the new hashes in the list of the app's files.</summary>
@@ -88,8 +88,9 @@ static class MacSeal
         }
         if (place == 0 || place + room != file.Length) throw new InvalidDataException("the game's program isn't signed the way this version of the loader knows");
 
-        byte[] name = Name(file.AsSpan(place)), rules = Blob(Requirements, new byte[4]);
-        int pages = (place + (1 << PageBits) - 1) >> PageBits, nameAt = 88, hashesAt = nameAt + name.Length + 3 * HashSize;
+        var (name, pageBits) = Present(file.AsSpan(place));
+        byte[] rules = Blob(Requirements, new byte[4]);
+        int pages = (place + (1 << pageBits) - 1) >> pageBits, nameAt = 88, hashesAt = nameAt + name.Length + 3 * HashSize;
         byte[] directory = new byte[hashesAt + pages * HashSize];
         void Write(int to, uint value) => BinaryPrimitives.WriteUInt32BigEndian(directory.AsSpan(to), value);
         void WriteLong(int to, long value) => BinaryPrimitives.WriteInt64BigEndian(directory.AsSpan(to), value);
@@ -104,7 +105,7 @@ static class MacSeal
         Write(32, (uint)place);         // the signature itself isn't part of what is signed
         directory[36] = HashSize;
         directory[37] = 2;              // SHA-256
-        directory[39] = PageBits;
+        directory[39] = pageBits;
         WriteLong(64, textAt);
         WriteLong(72, textSize);
         WriteLong(80, 1);               // the app's main program
@@ -114,8 +115,8 @@ static class MacSeal
         SHA256.HashData(list, directory.AsSpan(hashesAt - 3 * HashSize));
         for (int page = 0; page < pages; page++)
         {
-            int from = page << PageBits;
-            SHA256.HashData(file.AsSpan(from, Math.Min(1 << PageBits, place - from)), directory.AsSpan(hashesAt + page * HashSize));
+            int from = page << pageBits;
+            SHA256.HashData(file.AsSpan(from, Math.Min(1 << pageBits, place - from)), directory.AsSpan(hashesAt + page * HashSize));
         }
 
         byte[] signature = Together((0, directory), (2, rules), (0x10000, Blob(Cms, Array.Empty<byte>())));
@@ -130,8 +131,8 @@ static class MacSeal
         File.Move(fresh, program, overwrite: true);
     }
 
-    /// <summary>The app's name in its present signature, with the zero at its end.</summary>
-    static byte[] Name(ReadOnlySpan<byte> signature)
+    /// <summary>What stays from the present signature: the app's name in it, with the zero at its end, and the size of its pages.</summary>
+    static (byte[] Name, byte PageBits) Present(ReadOnlySpan<byte> signature)
     {
         uint Read(ReadOnlySpan<byte> from, int at) => BinaryPrimitives.ReadUInt32BigEndian(from[at..]);
         if (Read(signature, 0) == SuperBlob)
@@ -140,7 +141,7 @@ static class MacSeal
                 var blob = signature[(int)Read(signature, 16 + i * 8)..];
                 if (Read(blob, 0) != CodeDirectory) continue;
                 var name = blob[(int)Read(blob, 20)..];
-                return name[..(name.IndexOf((byte)0) + 1)].ToArray();
+                return (name[..(name.IndexOf((byte)0) + 1)].ToArray(), blob[39]);
             }
         throw new InvalidDataException("the game's program has no signature this version of the loader knows");
     }

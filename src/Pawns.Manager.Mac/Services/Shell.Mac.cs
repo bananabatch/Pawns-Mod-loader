@@ -41,7 +41,10 @@ public static partial class Shell
         {
             Pawns.Install.MacProgram.ReadAll("/usr/sbin/spctl", "-a", "-vv", "-t", "exec", app),
             Pawns.Install.MacProgram.ReadAll("/usr/bin/codesign", "--verify", "--deep", "--strict", "-vv", app),
-            Pawns.Install.MacProgram.ReadAll("/usr/bin/xattr", "-l", app),
+            Pawns.Install.MacProgram.ReadAll("/usr/bin/xattr", "-l", app, Path.Combine(app, Game.ExeName)),
+            // What macOS itself wrote down about it. Only administrators can read that.
+            string.Join("\n", Pawns.Install.MacProgram.Read("/usr/bin/log", "show", "--last", "2m", "--style", "compact", "--info", "--predicate", "process == \"syspolicyd\"")
+                .Split('\n').Where(line => line.Contains("foundry", StringComparison.OrdinalIgnoreCase) || line.Contains("Prompt shown") || line.Contains("ejection")).TakeLast(20)),
         }));
         StartLog.Say($"macOS didn't open the game ({code}):\n{why}");
         Dialog.Info("macOS didn't open the game", Pawns.Install.MacCopy.IsCopy(app)

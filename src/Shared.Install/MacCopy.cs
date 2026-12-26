@@ -89,14 +89,19 @@ public sealed class MacCopy
         Directory.CreateDirectory(Folder);
         try
         {
+            // Only what is in the app. macOS can put a mark on the app's own folder that keeps others from changing it, and a copy
+            // of that folder would have the mark too.
+            string from = Path.Combine(App, "Contents"), to = Path.Combine(Unfinished, "Contents");
             Delete(Unfinished);
-            if (MacProgram.Run("/bin/cp", "-c", "-R", App, Unfinished) != 0)
+            Directory.CreateDirectory(Unfinished);
+            if (MacProgram.Run("/bin/cp", "-c", "-R", from, to) != 0)
             {
                 // Another disk, or one that can't share files: a real copy.
                 Delete(Unfinished);
-                if (MacProgram.Run("/bin/cp", "-R", App, Unfinished) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
+                Directory.CreateDirectory(Unfinished);
+                if (MacProgram.Run("/bin/cp", "-R", from, to) != 0) throw new IOException("Rocket Foundry could not be copied. It needs about 1.2 GB of free space.");
             }
-            if (new DirectoryInfo(Unfinished).LinkTarget != null) throw new IOException("Rocket Foundry could not be copied, because it is only a link to another place.");
+            if (new DirectoryInfo(to).LinkTarget != null) throw new IOException("Rocket Foundry could not be copied, because it is only a link to another place.");
 
             // The copy starts without macOS asking about a download, so it has to be exactly what its makers signed.
             if (MacProgram.Run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R", FromApple, Unfinished) != 0)
@@ -104,10 +109,14 @@ public sealed class MacCopy
             report("Copied the game");
             var original = MacSeal.Look(Unfinished);
             change(DataIn(Unfinished)!);
-            MacProgram.Run("/usr/bin/xattr", "-dr", "com.apple.quarantine", Unfinished);   // only now, because the loader's own files bring it along too
 
             // macOS calls an app damaged when its files don't fit its signature, so the copy gets one that fits.
-            MacSeal.Renew(Unfinished, original);
+            MacSeal.Renew(Unfinished, AppName, original);
+
+            // The mark of a download goes last: the loader's files bring it along, and macOS may put it on what this app writes.
+            MacProgram.Run("/usr/bin/xattr", "-d", "-r", "-s", "com.apple.quarantine", Unfinished);
+            if (MacProgram.Read("/usr/bin/xattr", "-r", "-s", Unfinished).Contains("com.apple.quarantine"))
+                throw new InvalidOperationException("macOS still takes the modded copy of the game for a download, so it wouldn't open. Your own Rocket Foundry is fine. Please report this.");
             if (MacProgram.Run("/usr/bin/codesign", "--verify", "--deep", "--strict", Unfinished) != 0)
                 throw new InvalidOperationException("The modded copy of the game could not be signed, and without that macOS would call it damaged. Your own Rocket Foundry is fine. Please report this.");
 
@@ -131,8 +140,18 @@ public sealed class MacCopy
         if (!Directory.Exists(Folder)) return;
         File.Delete(Note);
         foreach (string old in Directory.GetDirectories(Folder).Where(d => !keepUnfinished || d != Unfinished))
-            try { Delete(old); }
+        {
+            string there = old;
+            try
+            {
+                // Out of the way first, so the new copy can have its place even when macOS doesn't let this app delete the old one.
+                string aside = Path.Combine(Folder, "old-" + Guid.NewGuid().ToString("N")[..8]);
+                if (old.EndsWith(".app", StringComparison.Ordinal)) Directory.Move(old, there = aside);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { there = old; }
+            try { Delete(there); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>Takes away everything there is of the loader.</summary>

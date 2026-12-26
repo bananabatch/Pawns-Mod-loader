@@ -17,6 +17,8 @@ printf 'config_version=5\n\n[rendering]\n\nrenderer/rendering_method="gl_compati
 printf '[renderer]\n\nchoice="opengl"\n' > "$data/renderer_state.cfg"
 mv "$game" "/Applications/Rocket Foundry.app"
 hdiutil attach -nobrowse -quiet "$dmg" && cp -R /Volumes/Pawns*/"Pawns Mod Loader.app" /Applications/ && ls /Volumes/Pawns*/ && hdiutil detach -quiet /Volumes/Pawns*
+# Both came from a browser and were approved, as on a player's Mac. macOS may pass the mark on to what the app writes.
+mark="$(printf %x "$(date +%s)");Safari;$(uuidgen)"; for a in "Pawns Mod Loader" "Rocket Foundry"; do xattr -rw com.apple.quarantine "0181;$mark" "/Applications/$a.app"; xattr -w com.apple.quarantine "01c1;$mark" "/Applications/$a.app"; done
 codesign -dv "/Applications/Pawns Mod Loader.app" 2>&1 | grep -E "Signature|flags"; du -sh "/Applications/Pawns Mod Loader.app"
 
 open "/Applications/Pawns Mod Loader.app" --stdout "$out/app.txt" --stderr "$out/app.txt"; sleep 8
