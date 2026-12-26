@@ -58,6 +58,7 @@ static partial class Program
         else
         {
             await Group("backup", BackingUp);
+            await Group("packing", Packing);
             await Group("worlds", CopyingWorlds);
         }
         await Group("report", Reports);

@@ -34,6 +34,17 @@ sealed class Steps : IProgress<PhoneStep>
     public bool Said(string text) { lock (All) return All.Any(s => s.Title.Contains(text) || s.Detail?.Contains(text) == true); }
 }
 
+/// <summary>A disk that is slow, or full after so many bytes.</summary>
+sealed class BadDisk(TimeSpan pause, long room) : MemoryStream
+{
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancel = default)
+    {
+        await Task.Delay(pause, cancel);
+        if (Length + bytes.Length > room) throw new IOException("There is not enough space on the disk.");
+        Write(bytes.Span);
+    }
+}
+
 /// <summary>
 /// Plays adb. Only knows what a test told it, and holds every call against the rules: one phone by name, only the game's
 /// two apps, nothing removed, none of the phone's checks switched off.
@@ -79,11 +90,28 @@ class FakeAdb : IAdb, IAdbSource
         return new AdbAnswer(1, "", "unknown command");
     }
 
+    public async Task<AdbAnswer> Save(IReadOnlyList<string> args, Stream to, TimeSpan limit, CancellationToken cancel, Action<long>? arrived = null)
+    {
+        string[] call = args.ToArray();
+        lock (Calls) Calls.Add(call);
+        Check(call, limit);
+        await Task.Yield();
+        return Save(call, to, arrived);
+    }
+
+    protected virtual AdbAnswer Save(string[] call, Stream to, Action<long>? arrived)
+    {
+        Broken.Add("nobody expected: " + string.Join(' ', call));
+        return new AdbAnswer(1, "", "unknown command");
+    }
+
     static readonly string[] Words =
     {
         "uninstall", "pm ", "cmd package", "list packages", "force-stop", "pm clear", "settings ", "kill-server", "--user", "setprop",
         "content ", "screencap", "input ", "svc ", "reboot", "tcpip", "root ", "screenrecord", "verifier", "bypass",
     };
+
+    static readonly Regex Packing = new(@"^cd '/sdcard/Android/media/[^']+' && tar -cf - '(\./-|[^-'/]|'\\'')([^'/]|'\\'')*' 2>/dev/null; e=\$\?; echo; echo ""@end \$e""$");
 
     void Check(string[] call, TimeSpan limit)
     {
@@ -92,12 +120,13 @@ class FakeAdb : IAdb, IAdbSource
         Must(limit > TimeSpan.Zero && limit <= TimeSpan.FromHours(12), "every call has a time limit");
         if (call[0] is "devices" or "mdns" or "connect" or "pair") return;
         Must(call.Length >= 4 && call[0] == "-s" && call[1].Length > 0, "a call names its phone");
-        Must(call[2] is "shell" or "install" or "pull", "only these are used");
+        Must(call[2] is "shell" or "install" or "pull" or "exec-out", "only these are used");
         foreach (string word in Words) Must(!all.Contains(word), $"never '{word.Trim()}'");
         // Whether the phone's storage is there at all is the only other thing that may be asked about it.
         foreach (Match path in Regex.Matches(all.Replace("|| [ -d '/sdcard/Android' ] ||", ""), "/sdcard[^' ]*")) Must(Regex.IsMatch(path.Value, $"^/sdcard/Android/media/({Regex.Escape(Modded)}|{Regex.Escape(Normal)})(/|$)"), "only the two apps' folders");
         if (call[2] == "install") Must(call.Length == 5 && call[3] == "-r", "install with -r and nothing else");
         if (call[2] == "pull") Must(call.Length == 5, "pull one thing");
+        if (call[2] == "exec-out") Must(call.Length == 4 && Packing.IsMatch(call[3]), "only a folder is packed, and nothing else gets into the archive");
         if (call[2] != "shell") return;
         Must(call.Length == 4, "the line for the phone is one word");
         foreach (Match m in Regex.Matches(all, @"dumpsys (\S+)( \S+)?")) Must(m.Value is "dumpsys window policy" or "dumpsys power |" || m.Value == "dumpsys package " + Modded, "dumpsys only for our app");
@@ -121,6 +150,8 @@ sealed class FolderPhone : FakeAdb
     public Func<string, bool> PullFails = _ => false;
     /// <summary>Gets every file that was just copied to this computer.</summary>
     public Action<string> Pulled = _ => { };
+    /// <summary>What becomes of an archive on its way to this computer. Gets all of it and the stream it belongs in.</summary>
+    public Func<byte[], Stream, AdbAnswer>? Packs;
 
     public FolderPhone(string root)
     {
@@ -132,7 +163,17 @@ sealed class FolderPhone : FakeAdb
 
     public string Folder(string package) => Path.Combine(Root, "sdcard", "Android", "media", package);
 
-    AdbAnswer Execute(string script)
+    protected override AdbAnswer Save(string[] call, Stream to, Action<long>? arrived)
+    {
+        var all = new MemoryStream();
+        AdbAnswer answer = Execute(call[3], all);
+        if (Packs != null) return Packs(all.ToArray(), to);
+        arrived?.Invoke(all.Length / 2);
+        all.WriteTo(to);
+        return answer;
+    }
+
+    AdbAnswer Execute(string script, Stream? bytes = null)
     {
         string root = Root.Replace('\\', '/');
         string tools = $$"""
@@ -151,7 +192,8 @@ sealed class FolderPhone : FakeAdb
         using var process = Process.Start(info)!;
         process.StandardInput.Close();
         Task<string> error = process.StandardError.ReadToEndAsync();
-        string output = process.StandardOutput.ReadToEnd();
+        string output = "";
+        if (bytes == null) output = process.StandardOutput.ReadToEnd(); else process.StandardOutput.BaseStream.CopyTo(bytes);
         process.WaitForExit();
         return new AdbAnswer(process.ExitCode, output, error.Result);
     }
@@ -160,10 +202,19 @@ sealed class FolderPhone : FakeAdb
     {
         if (PullFails(from)) return new AdbAnswer(1, "", "adb: error: failed to copy '" + from + "': No space left on device");
         string source = Path.Combine(Root, from.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-        if (File.Exists(source)) { File.Copy(source, to); Pulled(to); return new AdbAnswer(0, "1 file pulled", ""); }
+        // .NET gets along with long paths, adb on Windows doesn't.
+        AdbAnswer TooLong(string path) => new(1, "", $"adb: error: cannot create '{path}': Not a directory");
+        if (File.Exists(source))
+        {
+            if (to.Length >= 260) return TooLong(to);
+            File.Copy(source, to);
+            Pulled(to);
+            return new AdbAnswer(0, "1 file pulled", "");
+        }
         foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             string target = Path.Combine(to, Path.GetRelativePath(source, file));
+            if (target.Length >= 260) return TooLong(target);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
             Pulled(target);

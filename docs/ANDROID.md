@@ -123,11 +123,15 @@ The modded app has its own worlds and doesn't touch those of the normal game.
   because the code of the mods doesn't run there.
 - **Backups:** every update makes one first, and **Back up my worlds** on the patcher's last page makes one at any time. They
   are on your PC in **Documents**, in the folder `Modded Rocket Foundry backups`. Your worlds, craft and settings are in
-  them, but not your mods. If nothing has changed since the newest one, that one is used again.
+  them, but not the mods you added. If nothing has changed since the newest one, that one is used again.
 - **How long backups stay:** the patcher keeps the last three it made before an update, and older ones with a world that
   the newer ones don't have. It never deletes one with "(kept)" in its name, like those you make with the button, or one
   that you gave another name.
 - **Getting worlds back:** start the modded app once, close it, and copy what is in the backup to the folder below.
+- **The file `world_mods.tar` in a backup** holds the game's own copies of the mods your worlds were played with. Your worlds
+  open without it as long as the same mods are installed; if one is gone, unpack it with Windows 11 or 7-Zip to a short folder
+  like `C:\Mods` and copy the folder in it to the phone too. Any other `.tar` holds files of yours with very long or
+  unusual names, so always unpack that one before you copy.
 - **Before you share a backup:** if you use the Community, the key to your uploads is in it too, in the file
   `community_identity.json` and in files that start with `community_identity.recovery`. Don't give these files to anyone.
   Whoever has them can change or delete your uploads.

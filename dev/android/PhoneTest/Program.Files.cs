@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -40,9 +41,11 @@ static partial class Program
             var steps = new Steps();
             string? done = await link.BackUp(Ready, Modded, folder, false, steps, default);
             Is("named after the time", done != null && Regex.IsMatch(Path.GetFileName(done), @"^\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d$"), done);
-            foreach (string path in kept) Is("kept: " + path, File.Exists(Path.Combine(done!, path)) && File.ReadAllText(Path.Combine(done!, path)) == "text of " + path);
-            Same("nothing else but the note", kept.Length + 1, Directory.GetFiles(done!, "*", SearchOption.AllDirectories).Length);
-            Is("the note is for players", File.ReadAllText(Path.Combine(done!, "Read this before you share the backup.txt")) is var note && note.Contains("community_identity.json") && note.Contains(@"Android\media\" + Modded));
+            Dictionary<string, string> there = InBackup(done!);
+            foreach (string path in kept) Same("kept: " + path, "text of " + path, there.GetValueOrDefault(path));
+            Same("nothing else but the note", kept.Length + 1, there.Count);
+            Is("only the mods kept with worlds are packed", Directory.GetFiles(done!, "*.tar", SearchOption.AllDirectories) is [var tar] && tar == Path.Combine(done!, "world_mods.tar") && !Directory.Exists(Path.Combine(done!, "world_mods")));
+            Is("the note is for players", File.ReadAllText(Path.Combine(done!, "Read this before you share the backup.txt")) is var note && note.Contains("community_identity.json") && note.Contains(@"Android\media\" + Modded) && note.Contains("world_mods.tar"));
             Is("its time is kept", File.GetLastWriteTimeUtc(Path.Combine(done!, kept[0])) == Older, File.GetLastWriteTimeUtc(Path.Combine(done!, kept[0])));
             Is("ends at the full amount", steps.All[^1].Fraction == 1);
             Is("the worlds in it", Backups.WorldsIn(done!).Order().SequenceEqual(new[] { "-r", "It's $HOME & \u00e9toile" }), string.Join(" | ", Backups.WorldsIn(done!)));
@@ -58,7 +61,7 @@ static partial class Program
         });
         await Forgetting();
         int before = Directory.GetDirectories(folder).Length;
-        phone.PullFails = from => from.EndsWith("/world_mods");
+        phone.PullFails = from => from.EndsWith("/manual_saves");
         await Try("one folder can't be copied", phone, async link =>
         {
             phone.Write(Modded, "settings.json", "changed");
@@ -89,6 +92,240 @@ static partial class Program
         Directory.Move(storage + " away", storage);
 
         if (OperatingSystem.IsWindows()) await HeldFolder(phone);
+    }
+
+    /// <summary>What is in a backup, with what is in its .tar files as if they had been unpacked.</summary>
+    static Dictionary<string, string> InBackup(string backup)
+    {
+        var files = new Dictionary<string, string>();
+        foreach (string file in Directory.GetFiles(backup, "*", SearchOption.AllDirectories))
+        {
+            if (!file.EndsWith(".tar")) files.Add(Path.GetRelativePath(backup, file).Replace('\\', '/'), File.ReadAllText(file));
+            else foreach (var (path, text) in InTar(file)) files.Add(path, text);
+        }
+        return files;
+    }
+
+    static Dictionary<string, string> InTar(string file)
+    {
+        var files = new Dictionary<string, string>();
+        using var tar = new TarReader(File.OpenRead(file));
+        while (tar.GetNextEntry() is { } entry)
+            if (entry.EntryType != TarEntryType.Directory) files.Add(entry.Name.StartsWith("./") ? entry.Name[2..] : entry.Name, entry.DataStream is { } data ? new StreamReader(data).ReadToEnd() : "");
+        return files;
+    }
+
+    /// <summary>Folders whose paths are too long for adb on Windows.</summary>
+    static async Task Packing()
+    {
+        var phone = new FolderPhone(Path.Combine(Work, "phone 5"));
+        string folder = Path.Combine(Work, "packed"), mods = Path.Combine(phone.Folder(Modded), "world_mods");
+        string mod = $"world_mods/{new string('c', 64)}/content/some.author.some-mod/1.10.0/parts/a part with quite a long name, as mods have them/";
+        string picture = mod + "and a picture whose name is not short either, seen from the side \u00e9\u4e16.png";
+        Is("this one is too long", Path.Combine(folder, "2026-12-25 10.00.00 (not finished)", picture).Length > 260);
+        var texts = new Dictionary<string, string>
+        {
+            ["saves/World.json"] = "a world", ["settings.json"] = "{}", ["world_mods/x/one block.txt"] = new string('b', 512), ["world_mods/x/empty.txt"] = "",
+            [picture] = new string('p', 70_001), [mod + "part.json"] = "It's $HOME",
+        };
+        foreach (var (path, text) in texts) phone.Write(Modded, path, text, Older);
+        string[] Backed() => Directory.Exists(folder) ? Directory.GetDirectories(folder) : Array.Empty<string>();
+        bool AllIn(string backup) => InBackup(backup) is var there && there.Count == texts.Count + 1 && texts.All(t => there.GetValueOrDefault(t.Key) == t.Value);
+
+        // Everything that can go wrong first, so that nothing is there yet which could be used again.
+        async Task Wrong(string name, string message, string todo, string extra = "", Func<byte[], Stream, AdbAnswer>? packs = null)
+        {
+            (phone.Extra, phone.Packs) = (extra, packs);
+            await Try(name, phone, async link =>
+            {
+                await Fails(name, () => link.BackUp(Ready, Modded, folder, false, new Steps(), default), message, todo);
+                Same(name + ": nothing half is left", 0, Backed().Length);
+            });
+            (phone.Extra, phone.Packs) = ("", null);
+        }
+        var nothing = new AdbAnswer(0, "", "");
+        await Wrong("the cable is pulled out halfway", "connection to the phone was lost", "cable", packs: (all, to) => { to.Write(all, 0, all.Length / 2); return nothing; });
+        await Wrong("only the last line is missing", "connection to the phone was lost", "cable", packs: (all, to) => { to.Write(all, 0, all.Length - 8); return nothing; });
+        await Wrong("the phone is gone", "connection to the phone was lost", "cable", packs: (_, _) => new AdbAnswer(1, "", "adb.exe: device 'SERIAL123' not found"));
+        await Wrong("the phone wants to be asked again", "has not allowed this computer", "tap Allow", packs: (_, _) => new AdbAnswer(1, "", "error: device unauthorized."));
+        await Wrong("the phone is too slow", "took too long", "Unlock", packs: (all, to) => { to.Write(all, 0, 5000); return new AdbAnswer(-1, "", "", true); });
+        await Wrong("the disk is full", "could not be saved on this computer", "free space", packs: (all, to) => { to.Write(all, 0, 5000); throw new IOException("There is not enough space on the disk."); });
+        await Wrong("the archive is damaged", "could not be made completely", "game is closed", packs: (all, to) => { all.AsSpan(512, 512).Fill((byte)'x'); to.Write(all); return nothing; });
+        // The last bytes that are not zero belong to the last file. Without some of them its size in the archive is still right.
+        static int End(byte[] all, int line) => all.AsSpan(0, line).LastIndexOfAnyExcept((byte)0) / 512 * 512 + 512;
+        static int LastLine(byte[] all) => all.AsSpan().LastIndexOf("\n@end"u8);
+        await Wrong("the last file in it is cut", "could not be made completely", "game is closed", packs: (all, to) => { int line = LastLine(all); to.Write(all, 0, End(all, line) - 100); to.Write(all, line, all.Length - line); return nothing; });
+        await Wrong("a message got into the last file", "could not be made completely", "game is closed", packs: (all, to) => { int at = End(all, LastLine(all)) - 100; to.Write(all, 0, at); to.Write("tar: a message\n"u8); to.Write(all, at, all.Length - at); return nothing; });
+        await Wrong("a world was saved after its folder was copied", "changed while it was copied", "game is closed", packs: (all, to) => { to.Write(all); phone.Write(Modded, "saves/World.json", "played on"); return nothing; });
+        phone.Write(Modded, "saves/World.json", "a world", Older);
+        await Wrong("a folder can't be read", "could not all be read", "Unlock", "find() { case \"$1\" in ./saves) echo 'Permission denied' >&2; return 1;; *) command find \"$@\";; esac; }");
+        await Wrong("the storage goes away", "could not all be read", "Unlock", "cd() { return 1; }");
+        await Wrong("tar can't read something", "could not be made completely", "game is closed", "tar() { command tar \"$@\"; return 1; }");
+        await Wrong("there is no tar", "could not be made completely", "game is closed", "tar() { return 127; }");
+        await Wrong("a file is missing in it", "not the same as what is on the phone (1 of 6", "game is closed", "tar() { command tar --exclude='*.png' \"$@\"; }");
+        await Wrong("a file too many is in it", "not the same as what is on the phone (0 of 6", "game is closed", "tar() { command tar \"$@\" settings.json; }");
+        await Wrong("a file grew before it was packed", "not the same as what is on the phone (1 of 6", "game is closed", "tar() { echo more >> 'world_mods/x/empty.txt'; command tar \"$@\"; }");
+        phone.Write(Modded, "world_mods/x/empty.txt", "", Older);
+        using (var stop = new CancellationTokenSource())
+        {
+            phone.Packs = (all, to) => { to.Write(all, 0, 5000); stop.Cancel(); throw new OperationCanceledException(stop.Token); };
+            await Try("stopped by the player", phone, async link =>
+            {
+                try { await link.BackUp(Ready, Modded, folder, false, new Steps(), stop.Token); Is("stopped", false); } catch (OperationCanceledException) { good++; }
+                Same("stopped: nothing half is left", 0, Backed().Length);
+            });
+            phone.Packs = null;
+        }
+
+        // The tar on a phone ends an archive with two empty blocks, the one on a computer fills it up with more.
+        phone.Packs = (all, to) =>
+        {
+            int line = LastLine(all);
+            to.Write(all, 0, End(all, line) + 1024);
+            to.Write(all, line, all.Length - line);
+            return nothing;
+        };
+        await Try("an archive as a phone makes it", phone, async link => Is("everything is in it", await link.BackUp(Ready, Modded, folder, false, new Steps(), default) is { } done && AllIn(done)));
+        phone.Packs = null;
+        Directory.Delete(folder, true);
+
+        await Try("a world with a mod", phone, async link =>
+        {
+            var steps = new Steps();
+            string done = (await link.BackUp(Ready, Modded, folder, false, steps, default))!;
+            string tar = Path.Combine(done, "world_mods.tar");
+            Is("everything is in it", AllIn(done), string.Join(" | ", InBackup(done).Keys));
+            Is("only this folder is packed", File.Exists(tar) && File.Exists(Path.Combine(done, "saves", "World.json")) && Directory.GetFiles(done, "*.tar").Length == 1);
+            Is("adb never writes a file of it", !phone.Calls.Any(c => c.Contains("pull") && c[3].Contains("world_mods")));
+            Is("our last line isn't in the archive", new FileInfo(tar).Length % 512 == 0 && !Encoding.Latin1.GetString(File.ReadAllBytes(tar)).Contains("@end"));
+            Is("the bar moves on and ends full", steps.All.Select(s => s.Fraction).OfType<double>().ToList() is var bar && bar.SequenceEqual(bar.Order()) && bar.Count(f => f is > 0.1 and < 1) > 0 && bar[^1] == 1, string.Join(" ", steps.All.Select(s => s.Fraction)));
+
+            Same("nothing changed, so it is used again", done, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+
+            // Put back without unpacking it. It can hold what the new folder doesn't have, so it comes along.
+            byte[] packed = File.ReadAllBytes(tar);
+            string putBack = Path.Combine(phone.Folder(Modded), "world_mods.tar");
+            File.WriteAllBytes(putBack, packed);
+            string both = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("one that was put back is in the next backup too", both != done && File.ReadAllBytes(Path.Combine(both, "world_mods.tar")).SequenceEqual(packed) && InTar(Path.Combine(both, "world_mods 2.tar")).Count == 4);
+            Same("and that one is used again", both, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+            File.Delete(putBack);
+            Directory.Delete(both, true);
+
+            phone.Write(Modded, "world_mods/x/empty.txt", "", Older.AddSeconds(1));
+            string next = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("a new time in it counts as a change", next != done && AllIn(next));
+            phone.Write(Modded, "world_mods/x/empty.txt", "", Older);
+            File.WriteAllText(Path.Combine(next, "world_mods.tar"), "damaged later");
+            done = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("a damaged one isn't used again", done != next && AllIn(done));
+            next = done;
+            using (FileStream cut = File.OpenWrite(Path.Combine(next, "world_mods.tar"))) cut.SetLength(End(packed, packed.Length) - 100);
+            done = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("one whose last file is cut isn't either", done != next && AllIn(done));
+
+            // Put back as it is, without unpacking it.
+            string away = Path.Combine(phone.Root, "away");
+            Directory.Move(mods, away);
+            File.WriteAllBytes(putBack, packed);
+            File.SetLastWriteTimeUtc(putBack, Older.AddDays(1)); // not the second in which the one on this computer was made
+            string alone = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("a .tar that is all there is of it is copied as it is", alone != done && Directory.GetFiles(alone, "*.tar").Length == 1 && File.ReadAllBytes(Path.Combine(alone, "world_mods.tar")).SequenceEqual(packed));
+            File.SetLastWriteTimeUtc(putBack, Older);
+            alone = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Same("and is used again", alone, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+            Directory.Move(away, mods);
+            File.Delete(putBack);
+
+            // The way backups were before anything was packed.
+            string old = Path.Combine(folder, "2099-01-01 10.00.00");
+            foreach (string path in texts.Keys)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(old, path))!);
+                File.Copy(Path.Combine(phone.Folder(Modded), path), Path.Combine(old, path));
+            }
+            File.WriteAllText(Path.Combine(old, "Read this before you share the backup.txt"), "the note");
+            Same("an older one without a .tar is used again", old, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+            File.Delete(Path.Combine(old, picture));
+            Is("but not when a file is missing", await link.BackUp(Ready, Modded, folder, false, new Steps(), default) is var fresh && fresh != old && AllIn(fresh!));
+        });
+
+        // Long names outside of world_mods. The last one is a file of its own that has no room even with .tar behind it.
+        string world = "A world with a very long name " + new string('w', 150), top = "long " + new string('n', 200) + ".json";
+        folder = Path.Combine(Work, "packed too");
+        texts = new()
+        {
+            ["saves/World.json"] = "a world", [$"saves/{world}.json"] = "another", [$"saves/{world}.scenario.json"] = "a mission", ["saves/.deep/Hidden.json"] = "no world",
+            [$"blueprints/{new string('f', 120)}/{new string('g', 60)}/-craft.json"] = "craft", ["blueprints/two.json"] = "craft 2", ["settings.json"] = "{}", [top] = "long", [$"-r it's/{new string('r', 180)}.txt"] = "no option",
+        };
+        phone = new FolderPhone(Path.Combine(Work, "phone 6"));
+        foreach (var (path, text) in texts) phone.Write(Modded, path, text, Older);
+        await Try("other long names", phone, async link =>
+        {
+            string done = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            string[] here = Directory.GetFileSystemEntries(done).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal).ToArray();
+            Is("everything is in it", AllIn(done), string.Join(" | ", InBackup(done).Keys));
+            Is("what fits is not packed", here.Length == 6 && here.Contains("saves.tar") && here.Contains("blueprints.tar") && here.Contains("settings.json") && here.Contains("-r it's.tar") && here.Count(n => n.EndsWith(".tar")) == 4, string.Join(" | ", here));
+            Is("no name here is too long", Directory.GetFileSystemEntries(done).All(f => f.Length <= 240), string.Join(" | ", here));
+            Is("the worlds in it", Backups.WorldsIn(done).Order().SequenceEqual(new[] { world, "World" }), string.Join(" | ", Backups.WorldsIn(done)));
+            Same("nothing changed, so it is used again", done, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+            string held = Backups.Keep(done);
+            Is("it can be kept", held.EndsWith(" (kept)") && AllIn(held));
+            Same("and is used again as well", held, await link.BackUp(Ready, Modded, folder, true, new Steps(), default));
+
+            // An app that lost its worlds must not push out the last backup that has them.
+            Directory.Move(held, done);
+            Directory.Delete(Path.Combine(phone.Folder(Modded), "saves"), true);
+            string damaged = "";
+            for (int i = 0; i < 5; i++)
+            {
+                phone.Write(Modded, "settings.json", "start " + i, Older.AddMinutes(i));
+                string made = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+                if (i == 0) File.WriteAllText(Path.Combine(damaged = made, "saves.tar"), "nobody can tell which worlds were in it");
+                Backups.ForgetOld(folder, made);
+            }
+            Is("the one with the worlds stays, and one that can't be read", AllIn(done) && Directory.Exists(damaged) && Backed().Length == 5, string.Join(" | ", Backed()));
+        });
+
+        // saves.tar was put back without unpacking it, and the game has made a new folder beside it. Its worlds are nowhere else.
+        folder = Path.Combine(Work, "put back");
+        phone = new FolderPhone(Path.Combine(Work, "phone 7"));
+        phone.Write(Modded, $"saves/{world}.json", "an old world", Older);
+        await Try("worlds that were put back as a .tar", phone, async link =>
+        {
+            string first = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!, saves = Path.Combine(phone.Folder(Modded), "saves");
+            File.Move(Path.Combine(first, "saves.tar"), saves + ".tar");
+            Directory.Delete(first, true);
+            Directory.Delete(saves, true);
+            string other = world.Replace("very", "really");
+            phone.Write(Modded, $"saves/{other}.json", "a new world", Older);
+            string done = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("the old and the new ones are in it", InBackup(done) is var there && there.GetValueOrDefault($"saves/{world}.json") == "an old world" && there.GetValueOrDefault($"saves/{other}.json") == "a new world", string.Join(" | ", InBackup(done).Keys));
+            Is("all of them count", Backups.WorldsIn(done).Order().SequenceEqual(new[] { other, world }.Order()), string.Join(" | ", Backups.WorldsIn(done)));
+
+            // Putting it back stopped halfway.
+            File.WriteAllText(saves + ".tar", "half an archive");
+            string half = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("one that can't be read doesn't hide the others", Backups.WorldsIn(half).SequenceEqual(new[] { other }), string.Join(" | ", Backups.WorldsIn(half)));
+        });
+
+        // A file manager on the phone allows names that Windows doesn't.
+        foreach (string path in new[] { "blueprints/Ships etc./one.json", "blueprints/Ships /one.json", "saves/World.json.", "saves/Con.json", "saves/a:b", "saves/a\\b", "music/con/a" })
+            Is("doesn't fit on Windows: " + path, !Backups.FitsHere(new(path, 1, 1), folder));
+        foreach (string path in new[] { "saves/.deep/World..json", "saves/Is this%003A a w\u00f6rld%003F.json", "saves/Console.json", "saves/My con.json", ".nomedia", "-r it's (2) & more, #1.json" })
+            Is("fits on Windows: " + path, Backups.FitsHere(new(path, 1, 1), folder));
+        // The letters here are those a shell on Windows shows as : and ?.
+        if (!OperatingSystem.IsWindows()) return;
+        folder = Path.Combine(Work, "odd names");
+        phone = new FolderPhone(Path.Combine(Work, "phone 8"));
+        foreach (string path in new[] { "music/Is this\uF03A a song\uF03F.txt", "what\uF03F/a.txt", "saves/World.json" }) phone.Write(Modded, path, "text of " + path, Older);
+        await Try("names Windows doesn't allow", phone, async link =>
+        {
+            string done = (await link.BackUp(Ready, Modded, folder, false, new Steps(), default))!;
+            Is("everything is in it", new[] { "music/Is this: a song?.txt", "what?/a.txt", "saves/World.json" }.All(InBackup(done).ContainsKey), string.Join(" | ", InBackup(done).Keys));
+            Is("what fits is not packed", File.Exists(Path.Combine(done, "saves", "World.json")) && File.Exists(Path.Combine(done, "what_.tar")) && Directory.GetFiles(done, "*.tar").Length == 2);
+            Same("nothing changed, so it is used again", done, await link.BackUp(Ready, Modded, folder, false, new Steps(), default));
+        });
     }
 
     /// <summary>Which backups go after an update that went well.</summary>
@@ -360,10 +597,58 @@ static partial class Program
         Is("a background part that keeps the pipes", answer.ExitCode == 0 && answer.Output.Contains("left one behind") && clock.Elapsed < TimeSpan.FromSeconds(8), clock.Elapsed);
         StopLeftBehind(path);
 
+        await SavingBytes(adb, path);
+
         clock.Restart();
         await adb.StartServer(default);
         string folder = Path.GetDirectoryName(path)!;
         Is("the background part starts", File.Exists(Path.Combine(folder, "server.txt")) && File.ReadAllText(Path.Combine(folder, "server.txt")) == "adb-tls-connect" && clock.Elapsed < TimeSpan.FromSeconds(10), clock.Elapsed);
+        StopLeftBehind(path);
+    }
+
+    /// <summary>An answer that is a file has to arrive as it is, to the last byte.</summary>
+    static async Task SavingBytes(AdbProgram adb, string path)
+    {
+        TimeSpan minute = TimeSpan.FromMinutes(1);
+        bool Runs()
+        {
+            try { using Process left = Process.GetProcessById(int.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(path)!, "bytes.txt")))); return !left.WaitForExit(2000); }
+            catch (ArgumentException) { return false; }
+        }
+        static bool Whole(MemoryStream to, int count) => to.ToArray().AsSpan().SequenceEqual(PretendAdb.Bytes(count));
+
+        var to = new MemoryStream();
+        AdbAnswer answer = await adb.Save(new[] { "bytes", "3000001", "end" }, to, minute, default);
+        Is("bytes arrive as they are", answer.ExitCode == 0 && Whole(to, 3000001), to.Length);
+        Is("and nothing else with them", answer.Output == "" && answer.Error.Trim() == "said beside it", answer.Error);
+
+        to = new BadDisk(TimeSpan.FromSeconds(5), 1 << 20);
+        await adb.Save(new[] { "bytes", "3000", "end" }, to, minute, default);
+        Is("a slow disk gets all of it", Whole(to, 3000), to.Length);
+
+        var clock = Stopwatch.StartNew();
+        to = new BadDisk(TimeSpan.Zero, 200_000);
+        try { await adb.Save(new[] { "bytes", "3000001", "end" }, to, minute, default); Is("a full disk is said", false); }
+        catch (IOException e) { Is("a full disk is said", e.Message.Contains("not enough space") && clock.Elapsed < TimeSpan.FromSeconds(8), clock.Elapsed); }
+        Is("and adb is stopped", !Runs());
+
+        clock.Restart();
+        to = new MemoryStream();
+        var arrived = new List<long>();
+        answer = await adb.Save(new[] { "bytes", "100000", "hang" }, to, TimeSpan.FromSeconds(4), default, arrived.Add);
+        Is("a time limit for bytes", answer.TimedOut && Whole(to, 100000) && clock.Elapsed < TimeSpan.FromSeconds(9) && !Runs(), clock.Elapsed);
+        Is("how much has come", arrived.Count > 0 && arrived[^1] == 100000 && arrived.SequenceEqual(arrived.Order()), string.Join(", ", arrived));
+        using (var stop = new CancellationTokenSource(1500))
+        {
+            clock.Restart();
+            try { await adb.Save(new[] { "bytes", "100000", "hang" }, new MemoryStream(), minute, stop.Token); Is("bytes stopped", false); }
+            catch (OperationCanceledException) { Is("bytes stopped", clock.Elapsed < TimeSpan.FromSeconds(5) && !Runs(), clock.Elapsed); }
+        }
+
+        clock.Restart();
+        to = new MemoryStream();
+        await adb.Save(new[] { "bytes", "100000", "leave" }, to, minute, default);
+        Is("a background part that keeps the pipe", Whole(to, 100000) && clock.Elapsed < TimeSpan.FromSeconds(8), clock.Elapsed);
         StopLeftBehind(path);
     }
 

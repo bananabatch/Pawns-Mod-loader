@@ -10,6 +10,15 @@ namespace PhoneTest;
 /// <summary>This program under the name adb, to try how the real one is started, read and stopped.</summary>
 static class PretendAdb
 {
+    /// <summary>What a program that takes this for text would change: line ends, zeros, the old mark for the end of a file.</summary>
+    public static byte[] Bytes(int count)
+    {
+        var bytes = new byte[count];
+        new Random(7).NextBytes(bytes);
+        "\r\n\n\r\0\x1a\r\n"u8.CopyTo(bytes);
+        return bytes;
+    }
+
     public static int Run(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
@@ -27,6 +36,17 @@ static class PretendAdb
             case "wait":
                 Console.WriteLine("started");
                 Thread.Sleep(60000);
+                return 0;
+            case "bytes": // every byte there is, more than a pipe holds; then it ends, hangs or leaves something behind
+                using (Stream output = Console.OpenStandardOutput())
+                {
+                    File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "bytes.txt"), Environment.ProcessId.ToString());
+                    Console.Error.WriteLine("said beside it");
+                    output.Write(Bytes(int.Parse(args[1])));
+                    output.Flush();
+                    if (args[2] == "hang") Thread.Sleep(60000);
+                    if (args[2] == "leave") Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "stay") { UseShellExecute = false });
+                }
                 return 0;
             case "input": // ends only when nobody can type any more
                 Console.WriteLine("read " + Console.In.ReadToEnd().Length);

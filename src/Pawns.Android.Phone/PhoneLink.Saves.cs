@@ -22,6 +22,12 @@ public sealed partial class PhoneLink
             || n.StartsWith(".write-probe-") || n.StartsWith(".pawns-probe-") || HalfWritten().IsMatch(n));
     [GeneratedRegex(@"\.tmp[0-9a-f]{32}$")] private static partial Regex HalfWritten();
 
+    /// <summary>
+    /// The game's own copies of the mods that worlds were saved with. Their paths, with a long key, a mod's name and the
+    /// folders in it, are nearly always too long for Windows, so this one is always packed.
+    /// </summary>
+    const string KeptMods = "world_mods";
+
     public async Task<string?> BackUp(Phone phone, string package, string folder, bool keep, IProgress<PhoneStep> progress, CancellationToken cancel)
     {
         MustBeReady(phone);
@@ -31,8 +37,7 @@ public sealed partial class PhoneLink
         await WaitUntilClosed(phone, new[] { package }, progress, cancel);
         progress.Report(new PhoneStep(title, 0));
 
-        ShellAnswer top = await Shell(phone, $"cd {Text.Quote(root)} && for f in * .[!.]*; do [ -e \"$f\" ] && printf '%s\\n' \"$f\"; done; true", Short, cancel);
-        List<PhoneFile> files = await Files(phone, root, Text.Lines(top.Output).Where(n => !LeftOut(n)), cancel);
+        List<PhoneFile> files = await ToKeep(phone, root, cancel);
         if (files.Count == 0) return null;
         long bytes = files.Sum(f => f.Size);
 
@@ -72,13 +77,25 @@ public sealed partial class PhoneLink
                     Show(0);
                     // Slow Wi-Fi and thousands of small files both have to fit in.
                     TimeSpan limit = TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(size / 200_000.0 + entry.Count() * 0.2);
+                    if (entry.Key == KeptMods || !entry.All(f => Backups.FitsHere(f, half)))
+                    {
+                        // What tar adds to each file is about this much. It only moves the bar.
+                        double whole = size + entry.Count() * 1800.0;
+                        await Pack(adb, phone, root, entry.Key, Backups.NewTar(half, entry.Key, files), limit, arrived => Show(Math.Min(1, arrived / whole)), cancel);
+                        before += size;
+                        continue;
+                    }
                     AdbAnswer answer = await adb.Run(new[] { "-s", phone.Serial, "pull", $"{root}/{entry.Key}", Path.Combine(half, entry.Key) }, limit, cancel,
                         line => { if (Percent().Match(line) is { Success: true } m) Show(Math.Min(1, int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0)); });
                     if (answer.ExitCode != 0)
-                        throw IsLost(answer) ? Lost(phone, answer) : new PhoneException("The backup could not be made completely, so it was not kept.", "Check that there is free space on this computer, then try again.", Detail(answer, Serials(phone)));
+                        throw IsLost(answer) ? Lost(phone, answer) : NotComplete("Check that there is free space on this computer, then try again.", Detail(answer, Serials(phone)));
                     before += size;
                 }
                 Compare(files, half);
+                // The game may have been opened again since the start. The player may remove the app after this, so nothing
+                // that was saved meanwhile may be missing.
+                if (!(await ToKeep(phone, root, cancel)).ToHashSet().SetEquals(files))
+                    throw new PhoneException("Something on the phone changed while it was copied, so the backup was not kept.", CloseAndTryAgain);
                 Backups.Complete(half, package);
                 return half;
             }
@@ -88,6 +105,40 @@ public sealed partial class PhoneLink
                 throw;
             }
         }
+    }
+
+    /// <summary>
+    /// All files that belong in a backup. A .tar from an earlier one, put back without unpacking it, is one of them: what is
+    /// in it may be nowhere else.
+    /// </summary>
+    async Task<List<PhoneFile>> ToKeep(Phone phone, string root, CancellationToken cancel)
+    {
+        ShellAnswer top = await Shell(phone, $"cd {Text.Quote(root)} && {{ for f in * .[!.]*; do [ -e \"$f\" ] && printf '%s\\n' \"$f\"; done; true; }}", Short, cancel);
+        if (top.ExitCode != 0) throw NotAllRead();
+        return await Files(phone, root, Text.Lines(top.Output).Where(n => !LeftOut(n)), cancel);
+    }
+
+    const string CloseAndTryAgain = "Make sure the game is closed on the phone, then try again.";
+    static PhoneException NotComplete(string whatToDo, Exception detail) => new("The backup could not be made completely, so it was not kept.", whatToDo, detail);
+
+    /// <summary>
+    /// Copies a folder to this computer as one .tar. adb can't write paths that Windows doesn't allow, and in there they
+    /// don't matter.
+    /// </summary>
+    static async Task Pack(IAdb adb, Phone phone, string root, string name, string tar, TimeSpan limit, Action<long> arrived, CancellationToken cancel)
+    {
+        // What tar complains about would end up in the middle of the archive. adb also doesn't say how tar ended, or that the
+        // phone got lost halfway, so here too the last line tells that it is complete. It is cut off again.
+        string script = $"cd {Text.Quote(root)} && tar -cf - {Text.Quote(name.StartsWith('-') ? "./" + name : name)} 2>/dev/null{SayEnd}";
+        using var file = new FileStream(tar, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
+        AdbAnswer answer = await adb.Save(new[] { "-s", phone.Serial, "exec-out", script }, file, limit, cancel, arrived);
+        var last = new byte[Math.Min(file.Length, 20)];
+        file.Seek(-last.Length, SeekOrigin.End);
+        file.ReadExactly(last);
+        Match end = End().Match(Encoding.Latin1.GetString(last));
+        if (!end.Success) throw Lost(phone, answer);
+        if (end.Groups[1].Value != "0") throw NotComplete(CloseAndTryAgain, new InvalidOperationException($"tar on the phone ended with {end.Groups[1].Value}"));
+        file.SetLength(file.Length - last.Length + end.Index);
     }
 
     static void MustFitHere(string folder, long bytes)
@@ -101,18 +152,21 @@ public sealed partial class PhoneLink
 
     static void Compare(List<PhoneFile> files, string folder)
     {
+        List<PhoneFile> here;
+        try { here = Backups.FilesIn(folder, files); }
+        catch (InvalidDataException e) { throw NotComplete(CloseAndTryAgain, e); }
+        HashSet<(string, long)> sizes = here.Select(f => (f.Path, f.Size)).ToHashSet();
         int wrong = 0;
         foreach (PhoneFile file in files)
         {
-            FileInfo copy = Backups.CopyOf(file, folder);
-            if (!copy.Exists || copy.Length != file.Size) { wrong++; continue; }
-            // The game sorts worlds by the time they were last played.
+            if (!sizes.Contains((file.Path, file.Size))) { wrong++; continue; }
+            // The game sorts worlds by the time they were last played. What is packed has its time already.
+            if (Backups.CopyOf(file, folder) is not { Exists: true } copy) continue;
             try { copy.LastWriteTimeUtc = DateTimeOffset.FromUnixTimeSeconds(file.Time).UtcDateTime; } catch (Exception e) when (e is ArgumentException or IOException) { }
         }
-        int extra = Backups.CountFiles(folder) - (files.Count - wrong);
+        int extra = here.Count - (files.Count - wrong);
         if (wrong > 0 || extra > 0)
-            throw new PhoneException($"The backup is not the same as what is on the phone ({wrong} of {files.Count} files are missing or have another size), so it was not kept.",
-                "Make sure the game is closed on the phone, then try again.");
+            throw new PhoneException($"The backup is not the same as what is on the phone ({wrong} of {files.Count} files are missing or have another size), so it was not kept.", CloseAndTryAgain);
     }
 
     /// <summary>

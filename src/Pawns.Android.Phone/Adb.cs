@@ -20,6 +20,11 @@ interface IAdb
     /// <param name="line">Gets every line while the command runs, for adb's own percentages.</param>
     /// <param name="read">Gets how many bytes adb has read from this computer's disk so far, about once a second.</param>
     Task<AdbAnswer> Run(IReadOnlyList<string> args, TimeSpan limit, CancellationToken cancel, Action<string>? line = null, Action<long>? read = null);
+
+    /// <summary>For an answer that is a file. It goes to the stream just as it comes, so only adb's errors are in what is returned.</summary>
+    /// <param name="arrived">Gets how many bytes have come so far, about once a second.</param>
+    /// <exception cref="IOException">The stream didn't take it, for example because the disk is full.</exception>
+    Task<AdbAnswer> Save(IReadOnlyList<string> args, Stream to, TimeSpan limit, CancellationToken cancel, Action<long>? arrived = null);
 }
 
 /// <summary>Where the adb to use comes from.</summary>
@@ -48,7 +53,13 @@ sealed class RealClock : IClock
 /// <summary>The real adb.exe, always hidden.</summary>
 sealed class AdbProgram(string path) : IAdb
 {
-    public async Task<AdbAnswer> Run(IReadOnlyList<string> args, TimeSpan limit, CancellationToken cancel, Action<string>? line = null, Action<long>? read = null)
+    public Task<AdbAnswer> Run(IReadOnlyList<string> args, TimeSpan limit, CancellationToken cancel, Action<string>? line = null, Action<long>? read = null) =>
+        Run(args, limit, cancel, line, read, null);
+
+    public Task<AdbAnswer> Save(IReadOnlyList<string> args, Stream to, TimeSpan limit, CancellationToken cancel, Action<long>? arrived = null) =>
+        Run(args, limit, cancel, null, arrived, new Saved(to));
+
+    async Task<AdbAnswer> Run(IReadOnlyList<string> args, TimeSpan limit, CancellationToken cancel, Action<string>? line, Action<long>? moved, Saved? file)
     {
         cancel.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo(path)
@@ -73,7 +84,8 @@ sealed class AdbProgram(string path) : IAdb
         // Both at the same time, or adb stops when the one nobody reads is full.
         var output = new Collected(line);
         var error = new Collected(line);
-        Task reading = Task.WhenAll(output.Read(process.StandardOutput), error.Read(process.StandardError));
+        Task answer = file == null ? output.Read(process.StandardOutput) : file.Read(process.StandardOutput.BaseStream);
+        Task reading = Task.WhenAll(answer, error.Read(process.StandardError));
 
         var clock = Stopwatch.StartNew();
         bool timedOut = false;
@@ -83,8 +95,10 @@ sealed class AdbProgram(string path) : IAdb
             while (await Task.WhenAny(exit, Task.Delay(Shorter(TimeSpan.FromSeconds(1), limit - clock.Elapsed), cancel)) != exit)
             {
                 cancel.ThrowIfCancellationRequested();
+                // Nobody takes the rest any more, and adb would wait for that forever.
+                if (answer.IsFaulted) await answer;
                 if (clock.Elapsed >= limit) { timedOut = true; break; }
-                if (read != null && BytesRead(process) is long bytes) read(bytes);
+                if (moved != null && (file == null ? BytesRead(process) : file.Count) is long bytes) moved(bytes);
             }
             if (!timedOut) await exit;
         }
@@ -92,9 +106,12 @@ sealed class AdbProgram(string path) : IAdb
         {
             // Only this one call. Its background part may be in use by other programs, so the rest of the tree stays.
             if (!process.HasExited) try { process.Kill(entireProcessTree: false); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            // If adb had to start its background part, that one keeps our pipes open forever. What was said is here by now,
+            // only a slow disk may need longer for it.
+            do await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None));
+            while (!reading.IsCompleted && file?.IsWriting == true);
         }
-        // If adb had to start its background part, that one keeps our pipes open forever. What was said is here by now.
-        await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None));
+        if (answer.IsFaulted) await answer;
         return new AdbAnswer(timedOut ? -1 : process.ExitCode, output.ToString(), error.ToString(), timedOut);
     }
 
@@ -146,6 +163,31 @@ sealed class AdbProgram(string path) : IAdb
         }
 
         public override string ToString() { lock (all) return all.ToString(); }
+    }
+
+    /// <summary>An answer that is a file, on its way to where it is kept.</summary>
+    sealed class Saved(Stream to)
+    {
+        long count;
+        volatile bool writing;
+        public long Count => Interlocked.Read(ref count);
+        public bool IsWriting => writing;
+
+        public async Task Read(Stream from)
+        {
+            var buffer = new byte[1 << 16];
+            while (true)
+            {
+                int n;
+                try { n = await from.ReadAsync(buffer); }
+                catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { return; }
+                if (n == 0) return;
+                writing = true;
+                try { await to.WriteAsync(buffer.AsMemory(0, n)); }
+                finally { writing = false; }
+                Interlocked.Add(ref count, n);
+            }
+        }
     }
 
     /// <summary>

@@ -17,6 +17,7 @@ public sealed partial class PhoneLink
 
     readonly record struct ShellAnswer(int ExitCode, string Output);
 
+    const string SayEnd = "; e=$?; echo; echo \"@end $e\"";
     [GeneratedRegex(@"\r?\n?@end (\d+)\s*$")] private static partial Regex End();
 
     async Task<ShellAnswer> Shell(Phone phone, string script, TimeSpan limit, CancellationToken cancel) =>
@@ -28,7 +29,7 @@ public sealed partial class PhoneLink
     /// </summary>
     static async Task<ShellAnswer> Shell(IAdb adb, Phone phone, string script, TimeSpan limit, CancellationToken cancel)
     {
-        AdbAnswer answer = await adb.Run(new[] { "-s", phone.Serial, "shell", script + "; e=$?; echo; echo \"@end $e\"" }, limit, cancel);
+        AdbAnswer answer = await adb.Run(new[] { "-s", phone.Serial, "shell", script + SayEnd }, limit, cancel);
         Match end = End().Match(answer.Output);
         if (!end.Success) throw Lost(phone, answer);
         return new ShellAnswer(int.Parse(end.Groups[1].Value, CultureInfo.InvariantCulture), answer.Output[..end.Index]);
@@ -120,7 +121,8 @@ public sealed partial class PhoneLink
         var files = new List<PhoneFile>();
         foreach (List<string> batch in Batches(names.Select(n => Text.Quote("./" + n))))
         {
-            ShellAnswer answer = await Shell(phone, $"cd {Text.Quote(root)} && for d in {string.Join(' ', batch)}; do [ -e \"$d\" ] && find \"$d\" -type f -exec stat -c '%s %Y %n' {{}} +; done; true", Long, cancel);
+            ShellAnswer answer = await Shell(phone, $"cd {Text.Quote(root)} && {{ bad=0; for d in {string.Join(' ', batch)}; do [ ! -e \"$d\" ] || find \"$d\" -type f -exec stat -c '%s %Y %n' {{}} + || bad=1; done; [ $bad = 0 ]; }}", Long, cancel);
+            if (answer.ExitCode != 0) throw NotAllRead();
             foreach (string line in Text.Lines(answer.Output))
             {
                 string[] parts = line.Split(' ', 3);
@@ -131,6 +133,9 @@ public sealed partial class PhoneLink
         }
         return files;
     }
+
+    /// <summary>A folder that can't be listed must not pass for one with nothing in it.</summary>
+    static PhoneException NotAllRead() => new("The files on the phone could not all be read.", "Unlock the phone, wait a moment, then try again.");
 
     /// <summary>
     /// After a restart adb answers before the phone was unlocked once, but its storage only appears then. That must not pass
