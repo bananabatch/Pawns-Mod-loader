@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The colours of the modded game's icon the other way round, so the two apps can be told apart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="14.3" android:translateY="14.9">
+    <path android:fillColor="#1D232C" android:pathData="M64,24 A16,16 0 1,0 64.01,24 Z M49,55 H79 A4,4 0 0,1 79,63 H49 A4,4 0 0,1 49,55 Z M55,63 H73 C73,75 77,83 84,90 H44 C51,83 55,75 55,63 Z M41,89 H87 A5,5 0 0,1 92,94 V97 A5,5 0 0,1 87,102 H41 A5,5 0 0,1 36,97 V94 A5,5 0 0,1 41,89 Z" />
+  </group>
+</vector>

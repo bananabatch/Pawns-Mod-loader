@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Pawns Patcher for Android: makes the modded game on the phone itself, without a PC. The work is done by
+    Pawns.Android.Builder, the same as in the Windows patcher. dev/make-android-app.sh builds it.
+    PayloadDir holds our files for the modded game: the loader, Harmony for Android, Mono.Cecil and the icons.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0-android35.0</TargetFramework>
+    <SupportedOSPlatformVersion>29</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- Not Pawns.Android: inside that namespace "Android" would no longer mean Android itself. -->
+    <RootNamespace>PhonePatcher</RootNamespace>
+    <AssemblyName>PhonePatcher</AssemblyName>
+    <ApplicationId>io.github.bananabatch.pawnsmodloader</ApplicationId>
+    <ApplicationTitle>Pawns Patcher</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <Version>0.1.0</Version>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- Compiling ahead of time needs more tools and makes a bigger app. The work here is mostly downloading. -->
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- The builder writes and reads its small notes with JsonSerializer, which leaving out unused code would switch off. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Pawns.Android.Builder\Pawns.Android.Builder.csproj" />
+    <AndroidAsset Include="$(PayloadDir)\**\*" LogicalName="payload\%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PayloadDir)' != ''" />
+    <AndroidAsset Include="..\..\LICENSE" LogicalName="LICENSE.txt" />
+    <AndroidAsset Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
+  <Target Name="NeedPayload" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(PayloadDir)\Pawns.Loader.dll')" Text="Pass -p:PayloadDir=..., the folder with our files for the modded game. dev/make-android-app.sh does." />
+  </Target>
+</Project>
