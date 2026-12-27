@@ -110,8 +110,7 @@ sealed class MarketPage : Page
         Ui.Clear(list);
         bars.Clear();
         if (listings.Count == 0) return;
-        var installed = PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot)
-            .ToDictionary(p => p.Id, p => p.Version, StringComparer.Ordinal);
+        var installed = PawnsPackage.ById(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot).ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal);
         string query = search.GetText().Trim();
         bool Has(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
         var shown = listings.Where(l => filter.Shows(l.IsCode) && (query.Length == 0 || Has(l.Name) || Has(l.Author) || Has(l.Description))).ToList();

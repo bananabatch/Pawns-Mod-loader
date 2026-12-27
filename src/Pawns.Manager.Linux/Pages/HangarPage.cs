@@ -92,7 +92,7 @@ sealed class HangarPage : Page
             more.Visible = next != null;
             Say(mods.Count == 0 ? "No mod matches." : "");
             spinner.Visible = false;
-            await Task.WhenAll(batch.Mods.Select(m => LoadPicture(m, mine)));
+            await Task.WhenAll(mods.ToList().Select(m => LoadPicture(m, mine)));
             if (!mine.IsCancellationRequested) Fill();
         }
         catch (Exception e)
@@ -105,10 +105,12 @@ sealed class HangarPage : Page
         }
     }
 
+    static string Key(Hangar.Mod mod) => mod.Listing.IconUrl + mod.PictureSha256;   // a changed picture is another one
+
     async Task LoadPicture(Hangar.Mod mod, CancellationToken cancel)
     {
-        if (pictures.ContainsKey(mod.Listing.Id)) return;
-        try { if (await Hangar.Picture(mod, cancel) is { } bytes) pictures[mod.Listing.Id] = Ui.Texture(bytes); }
+        if (pictures.ContainsKey(Key(mod))) return;
+        try { if (await Hangar.Picture(mod, cancel) is { } bytes) pictures[Key(mod)] = Ui.Texture(bytes); }
         catch (OperationCanceledException) { }
     }
 
@@ -120,7 +122,9 @@ sealed class HangarPage : Page
 
     void Fill()
     {
+        list.Sensitive = false;   // a button in there gives up the focus, or the page would jump
         Ui.Clear(list);
+        list.Sensitive = true;
         bars.Clear();
         if (mods.Count == 0) return;
         var installed = Hangar.Installed();
@@ -132,7 +136,7 @@ sealed class HangarPage : Page
         var listing = mod.Listing;
         var row = Ui.Row(listing.Name, $"{mod.Facts}\n{listing.Description}".TrimEnd());
         row.SubtitleLines = 3;
-        row.AddPrefix(Ui.Picture(listing.Name, pictures.GetValueOrDefault(listing.Id)));
+        row.AddPrefix(Ui.Picture(listing.Name, pictures.GetValueOrDefault(Key(mod))));
         if (downloading.TryGetValue(listing.Id, out var arrived))
         {
             var bar = bars[listing.Id] = ProgressBar.New();

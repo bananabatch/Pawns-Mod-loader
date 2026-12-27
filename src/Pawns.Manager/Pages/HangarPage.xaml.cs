@@ -21,7 +21,7 @@ public partial class HangarPage : UserControl
     /// <summary>The rows that are downloading. A search shows them again as they are.</summary>
     readonly Dictionary<string, ListingView> downloading = new(StringComparer.Ordinal);
     readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(400) };
-    CancellationTokenSource asking = new();
+    CancellationTokenSource asking = new(), looking = new();   // for the list, and for its pictures
     string order = Hangar.Orders[0].Code;
     string? category, next;
     bool loadedOnce;
@@ -39,6 +39,7 @@ public partial class HangarPage : UserControl
             else Compare();
             loadedOnce = true;
         };
+        Shell.Changed += () => Dispatcher.BeginInvoke(() => { if (IsLoaded) Compare(); });   // a mod may have been added in another way
     }
 
     RadioButton Choice(string name, string group, bool on, Action choose)
@@ -57,6 +58,8 @@ public partial class HangarPage : UserControl
             rows.Clear();
             shown.Clear();
             next = null;
+            looking.Cancel();
+            looking = new CancellationTokenSource();
             Scroller.ScrollToTop();
         }
         More.Visibility = Visibility.Collapsed;
@@ -68,10 +71,15 @@ public partial class HangarPage : UserControl
             next = batch.Next;
             foreach (var mod in batch.Mods.Where(m => shown.Add(m.Listing.Id)))
             {
-                if (downloading.TryGetValue(mod.Listing.Id, out var busy)) { rows.Add(busy); continue; }
+                if (downloading.TryGetValue(mod.Listing.Id, out var busy))
+                {
+                    rows.Add(busy);
+                    if (!busy.HasIcon) _ = LoadPicture(busy, mod, looking.Token);
+                    continue;
+                }
                 var row = new ListingView(mod.Listing, mod.Facts);
                 rows.Add(row);
-                _ = LoadPicture(row, mod, mine);
+                _ = LoadPicture(row, mod, looking.Token);
             }
             Compare();
             More.Content = "Show more";

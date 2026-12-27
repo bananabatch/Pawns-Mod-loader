@@ -70,6 +70,10 @@ public sealed class PawnsPackage
         return result;
     }
 
+    /// <summary>The installed mods by id. A copy somebody made of a mod's folder has the same id: only the folder with the right name counts, as in the game.</summary>
+    public static Dictionary<string, PawnsPackage> ById(string modsRoot) =>
+        ScanInstalled(modsRoot).Where(p => Path.GetFileName(Path.GetDirectoryName(p.Directory)) == p.Id).ToDictionary(p => p.Id, StringComparer.Ordinal);
+
     public static PawnsPackage? TryRead(string versionDir)
     {
         string modJson = Path.Combine(versionDir, "mod.json");

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Mono.Cecil;
@@ -52,6 +54,7 @@ public static class Hangar
     static Mod? Read(JsonObject o, int layout)
     {
         if (S(o, "id") is not { } id || S(o, "packageId") is not { } package || S(o, "version") is not { } version || S(o, "archiveSha256") is not { } sha) return null;
+        if (package.Length > 64 || !Regex.IsMatch(package, @"^[a-z0-9][a-z0-9_-]*(\.[a-z0-9][a-z0-9_-]*)+\z") || !Regex.IsMatch(version, @"^\d{1,9}\.\d{1,9}\.\d{1,9}\z")) return null;   // the game's own rules: it couldn't use anything else
         // By number, and not by an address from the list: everything comes from the hangar itself.
         string mod = $"{Address}/v1/mods/{Uri.EscapeDataString(id)}";
         string author = Line(S(o, "authorName") ?? ""), maker = Line(S(o, "packageAuthor") ?? "");
@@ -103,16 +106,31 @@ public static class Hangar
         {
             var bytes = await Marketplace.Picture(mod.Listing.IconUrl);
             if (bytes == null) return null;   // perhaps later
-            if (bytes.Length > BiggestPicture || Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != mod.PictureSha256) bytes = null;
+            // A picture of a few KB can be billions of pixels large. The game's limit is the same.
+            if (bytes.Length > BiggestPicture || Size(bytes) is not { Width: > 0 and <= 768, Height: > 0 and <= 768 } || Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant() != mod.PictureSha256) bytes = null;
             lock (pictures) return pictures[key] = bytes;
         }
         finally { few.Release(); }
     }
 
+    /// <summary>How large a PNG or WebP picture is, from its first bytes. Null: it is something else.</summary>
+    static (int Width, int Height)? Size(ReadOnlySpan<byte> b)
+    {
+        static int Three(ReadOnlySpan<byte> at) => at[0] | at[1] << 8 | at[2] << 16;
+        if (b.Length < 30) return null;
+        if (b.StartsWith((ReadOnlySpan<byte>)[0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10])) return (BinaryPrimitives.ReadInt32BigEndian(b[16..]), BinaryPrimitives.ReadInt32BigEndian(b[20..]));
+        if (!b.StartsWith("RIFF"u8) || !b[8..].StartsWith("WEBP"u8)) return null;
+        var kind = b.Slice(12, 4);
+        if (kind.SequenceEqual("VP8X"u8)) return (Three(b[24..]) + 1, Three(b[27..]) + 1);
+        if (kind.SequenceEqual("VP8 "u8)) return (BinaryPrimitives.ReadUInt16LittleEndian(b[26..]) & 0x3FFF, BinaryPrimitives.ReadUInt16LittleEndian(b[28..]) & 0x3FFF);
+        if (!kind.SequenceEqual("VP8L"u8)) return null;
+        uint bits = BinaryPrimitives.ReadUInt32LittleEndian(b[21..]);
+        return ((int)(bits & 0x3FFF) + 1, (int)(bits >> 14 & 0x3FFF) + 1);
+    }
+
     // ---- what is installed
 
-    public static Dictionary<string, PawnsPackage> Installed() =>
-        PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot).ToDictionary(p => p.Id, StringComparer.Ordinal);
+    public static Dictionary<string, PawnsPackage> Installed() => PawnsPackage.ById(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot);
 
     /// <summary>Whether a mod is installed, and whether the hangar has a newer one. A mod with code didn't come from here, so nothing here may replace it.</summary>
     public static (bool Installed, bool Newer) Compare(Marketplace.Listing listing, Dictionary<string, PawnsPackage> installed)
@@ -124,7 +142,7 @@ public static class Hangar
 
     // ---- which mods this game can read
 
-    const int Newest = 2;   // Rocket Foundry 0.8.20 and 0.9.1
+    const int Newest = 2;   // Rocket Foundry 0.8.20 to 0.9.1
     static (string Dll, DateTime Time, int Layout) read;
 
     /// <summary>

@@ -284,6 +284,11 @@ public static partial class Shell
             bool code = false;
             if (gameFilesOnly)
                 foreach (string file in files.Keys.Where(f => f.Split('/')[0].Equals(PawnsPackage.CodeFolder, StringComparison.OrdinalIgnoreCase)).ToList()) code |= files.Remove(file);
+            if (gameFilesOnly && ModInstaller.IdOf(files) is { } same && HasCode(Path.Combine(modsRoot, same)))
+            {
+                Dialog.Info("You already have this mod", $"The {same} you have contains code, so it didn't come from the hangar. The one from there would replace it, so it was not installed.");
+                return;
+            }
             var package = ModInstaller.InstallFiles(files, modsRoot);
             Toast($"Installed {package.Name} {package.Version}." + (code ? " It also has code in it. Nobody checks that in the hangar, so it was left out." : ""));
             NotifyChanged();
@@ -296,6 +301,9 @@ public static partial class Shell
             Dialog.Info("Could not install " + Path.GetFileName(path), e.Message);
         }
     }
+
+    /// <summary>Whether any version in this mod's folder has code.</summary>
+    static bool HasCode(string home) => Directory.Exists(home) && Directory.GetDirectories(home).Any(v => File.Exists(Path.Combine(v, PawnsPackage.CodeFolder, PawnsPackage.CodeManifest)));
 
     public static void Approve(PawnsPackage package, bool fromMarketplace = false)
     {

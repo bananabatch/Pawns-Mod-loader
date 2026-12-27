@@ -67,8 +67,7 @@ public partial class MarketPage : UserControl
 
     void Show()
     {
-        var installed = PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot)
-            .ToDictionary(p => p.Id, p => p.Version, StringComparer.Ordinal);
+        var installed = PawnsPackage.ById(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot).ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal);
         string query = Search.Text.Trim();
         IEnumerable<Marketplace.Listing> shown = listings;
         if (KindCode.IsChecked == true) shown = shown.Where(l => l.IsCode);

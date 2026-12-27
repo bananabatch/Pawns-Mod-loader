@@ -30,7 +30,7 @@ public sealed class ListingView : INotifyPropertyChanged
     public ImageSource? Icon { get; private set; }
     public bool HasIcon => Icon != null;
     public string ActionText { get; private set; } = "Install";
-    public bool CanInstall { get; private set; } = true;
+    public bool CanInstall { get; private set; }   // once Offer has looked at what is installed
 
     public bool Downloading { get; private set; }
     public double Progress { get; private set; }
