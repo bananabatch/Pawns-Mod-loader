@@ -4,12 +4,12 @@ shot 21-dark-mods
 click 262 28
 shot 22-dark-about
 key Escape
-click 100 189
+click 100 227
 wait 2
 click 460 237
 wait 2
 shot 23-guide-link
-click 100 227
+click 100 265
 wait 1
 wheel 760 500 20
 shot 24-test-build-locked

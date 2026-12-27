@@ -123,6 +123,12 @@ public static class Marketplace
         return JsonNode.Parse(await http.GetStringAsync(url)) as JsonObject ?? throw new InvalidDataException("the mod list is not a JSON object");
     }
 
+    internal static Task<string> GetText(string url, System.Threading.CancellationToken cancel)
+    {
+        RequireHttps(url);
+        return http.GetStringAsync(url, cancel);
+    }
+
     /// <summary>A mod's picture from the list, or null when it can't be had.</summary>
     public static async Task<byte[]?> Picture(string? url)
     {
@@ -155,7 +161,7 @@ public static class Marketplace
             await using (var check = File.OpenRead(temp))
                 actual = Convert.ToHexString(await SHA256.HashDataAsync(check)).ToLowerInvariant();
             if (actual != listing.Sha256)
-                throw new InvalidDataException("the download does not match the marketplace's fingerprint, so it was not installed");
+                throw new InvalidDataException("the download does not match its fingerprint in the list, so it was not installed. If the mod was just updated, reload the list and try again");
             return temp;
         }
         catch (Exception e)
@@ -175,7 +181,7 @@ public static class Marketplace
     {
         var mod = Pawns.Install.ModInstaller.ReadArchive(file).TryGetValue("mod.json", out var bytes) ? JsonNode.Parse(bytes) as JsonObject : null;
         if (mod == null || S(mod, "id") != listing.Id || S(mod, "version") != listing.Version)
-            throw new InvalidDataException("the download is not the mod the marketplace lists, so it was not installed");
+            throw new InvalidDataException("the download is not the mod from the list, so it was not installed");
     }
 
     /// <summary>https everywhere, except for a list on this computer, so one can be tried out before it goes online.</summary>

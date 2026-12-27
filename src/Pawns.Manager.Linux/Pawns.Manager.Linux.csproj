@@ -15,7 +15,7 @@
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
     <Compile Include="..\Shared.Install\*.cs" LinkBase="Shared.Install" />
-    <Compile Include="..\Pawns.Manager\Services\DownloadStream.cs;..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\LockedFile.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs;..\Pawns.Manager\Services\TestBuild.cs" LinkBase="Services" />
+    <Compile Include="..\Pawns.Manager\Services\DownloadStream.cs;..\Pawns.Manager\Services\Game.cs;..\Pawns.Manager\Services\GameFinder.cs;..\Pawns.Manager\Services\Hangar.cs;..\Pawns.Manager\Services\ManagerSettings.cs;..\Pawns.Manager\Services\LockedFile.cs;..\Pawns.Manager\Services\Marketplace.cs;..\Pawns.Manager\Services\ModdingKit.cs;..\Pawns.Manager\Services\ModItem.cs;..\Pawns.Manager\Services\Shell.cs;..\Pawns.Manager\Services\SourceBuilder.cs;..\Pawns.Manager\Services\TestBuild.cs" LinkBase="Services" />
   </ItemGroup>
 
   <ItemGroup>

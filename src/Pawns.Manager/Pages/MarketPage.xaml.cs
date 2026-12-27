@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Pawns.Manager.Services;
 using Pawns.Shared;
 
@@ -80,7 +77,15 @@ public partial class MarketPage : UserControl
             shown = shown.Where(l => l.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Author.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Description.Contains(query, StringComparison.OrdinalIgnoreCase));
-        Rows.ItemsSource = shown.Select(l => downloading.TryGetValue(l.Id, out var row) ? row : new ListingView(l, installed.TryGetValue(l.Id, out var v) ? v : null)).ToList();
+        Rows.ItemsSource = shown.Select(l =>
+        {
+            if (downloading.TryGetValue(l.Id, out var busy)) return busy;
+            var row = new ListingView(l);
+            row.Picture(l.IconUrl);
+            string? have = installed.GetValueOrDefault(l.Id);
+            row.Offer(have != null, have != l.Version);
+            return row;
+        }).ToList();
     }
 
     async void OnLoadUrl(object sender, RoutedEventArgs e)
@@ -116,7 +121,7 @@ public partial class MarketPage : UserControl
 
     async void OnInstall(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: ListingView view }) return;
+        if (e.OriginalSource is not Button { Tag: ListingView view }) return;
         if (!Shell.RequireGameClosed("install a mod")) return;
         if (!downloading.TryAdd(view.Listing.Id, view)) return;
         view.Show(default);
@@ -137,51 +142,5 @@ public partial class MarketPage : UserControl
             downloading.Remove(view.Listing.Id);
             Show();
         }
-    }
-
-    public sealed class ListingView : INotifyPropertyChanged
-    {
-        public ListingView(Marketplace.Listing listing, string? installedVersion)
-        {
-            Listing = listing;
-            Initials = ModItem.MakeInitials(listing.Name);
-            PlaceholderBrush = ModItem.Placeholder(listing.Id);
-            if (listing.IconUrl != null && Uri.TryCreate(listing.IconUrl, UriKind.Absolute, out var uri) && Marketplace.IsAllowed(uri))
-            {
-                try { Icon = new BitmapImage(uri); } catch { }   // loads by itself; the initials stay when it can't
-            }
-            bool installed = installedVersion != null;
-            bool newer = installed && installedVersion != listing.Version;
-            ActionText = !installed ? "Install" : newer ? "Update" : "Installed";
-            CanInstall = !installed || newer;
-        }
-
-        public Marketplace.Listing Listing { get; }
-        public string Name => Listing.Name;
-        public string Description => Listing.Description;
-        public string Byline => string.IsNullOrWhiteSpace(Listing.Author) ? $"{KindLabel}, version {Listing.Version}" : $"{KindLabel} by {Listing.Author}, version {Listing.Version}";
-        public string KindLabel => Listing.IsCode ? "Code mod" : "Game mod";
-        public string Initials { get; }
-        public Brush PlaceholderBrush { get; }
-        public ImageSource? Icon { get; }
-        public bool HasIcon => Icon != null;
-        public string ActionText { get; private set; }
-        public bool CanInstall { get; private set; }
-
-        public bool Downloading { get; private set; }
-        public double Progress { get; private set; }
-        public bool NoTotal { get; private set; }
-        public string ProgressText { get; private set; } = "";
-
-        /// <summary>How far its download is.</summary>
-        public void Show(Arrived arrived)
-        {
-            (Downloading, CanInstall, ActionText) = (true, false, "Downloading…");
-            (Progress, NoTotal) = (arrived.Part ?? 0, arrived.Part == null && arrived.Bytes > 0);
-            ProgressText = arrived.Bytes > 0 ? arrived.ToString() : "";
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));   // everything
-        }
-
-        public event PropertyChangedEventHandler? PropertyChanged;
     }
 }

@@ -151,7 +151,7 @@ sealed class MarketPage : Page
         return row;
     }
 
-    static void Show(ProgressBar bar, Arrived arrived)
+    internal static void Show(ProgressBar bar, Arrived arrived)
     {
         if (arrived.Part is { } part) bar.Fraction = part;
         else bar.Pulse();

@@ -65,6 +65,7 @@ public sealed class MainWindow
         Add(new HomePage(), "Home", "go-home-symbolic");
         Add(new ModsPage(), "Mods", "application-x-addon-symbolic");
         Add(new MarketPage(), "Mod Marketplace", "folder-download-symbolic");
+        Add(new HangarPage(), "Community Hangar", "network-workgroup-symbolic");
         Add(new GuidePage(), "Modding guide", "accessories-text-editor-symbolic");
         Add(new SettingsPage(), "Settings", "emblem-system-symbolic");
         menu.OnRowSelected += (_, e) => { if (e.Row != null) Open(e.Row.GetIndex()); };
@@ -169,8 +170,8 @@ public sealed class MainWindow
 
     public void ShowMods() => Show(1);
     public void ShowMarket() => Show(2);
-    public void ShowGuide() => Show(3);
-    public void ShowSettings() => Show(4);
+    public void ShowGuide() => Show(4);
+    public void ShowSettings() => Show(5);
 
     public void ShowToast(string message)
     {

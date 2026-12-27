@@ -1,0 +1,42 @@
+<UserControl x:Class="Pawns.Manager.Pages.HangarPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <ResourceDictionary Source="ListingRow.xaml" />
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Grid Width="220">
+                        <TextBox x:Name="Search" AutomationProperties.Name="Search the hangar" Style="{StaticResource Field}" TextChanged="OnSearch" MaxLength="60" />
+                        <TextBlock x:Name="SearchHint" Text="Search the hangar" Foreground="{DynamicResource FaintBrush}" IsHitTestVisible="False"
+                                   VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+                    </Grid>
+                    <Button Content="&#xE72C;" AutomationProperties.Name="Reload the list" Style="{StaticResource IconButton}" Height="33" Margin="4,0,0,0" Click="OnReload" ToolTip="Reload the list" />
+                </StackPanel>
+                <StackPanel x:Name="Orders" Orientation="Horizontal" />
+            </DockPanel>
+            <WrapPanel x:Name="Categories" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Body}" Margin="0,0,0,8"
+                           Text="Free game mods that players share in the game's own community hangar. There is no code in them, so they work with the loader on or off." />
+                <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" Button.Click="OnInstall" />
+                <TextBlock x:Name="Status" Style="{StaticResource Body}" Margin="0,16,0,0" />
+                <Button x:Name="More" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource GhostButton}" Content="Show more" Click="OnMore" Visibility="Collapsed" />
+                <TextBlock Margin="0,20,0,0" Style="{StaticResource Body}"
+                           Text="Want to share your own? Make it in the game's mod creator and publish it from there. The hangar is also on the web, together with rockets." />
+                <Button HorizontalAlignment="Left" Margin="0,4,0,12" Style="{StaticResource GhostButton}" Content="Open the website" Click="OnWebsite" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

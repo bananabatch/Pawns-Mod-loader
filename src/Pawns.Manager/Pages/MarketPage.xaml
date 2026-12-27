@@ -3,59 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Pawns.Manager.Pages">
     <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-        <local:NotVisible x:Key="NotVisible" />
-
-        <DataTemplate x:Key="ListingRow">
-            <Border x:Name="Row" Padding="10,12" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Grid Width="44" Height="44" VerticalAlignment="Center">
-                        <Border Background="{Binding PlaceholderBrush}" Visibility="{Binding HasIcon, Converter={StaticResource NotVisible}}">
-                            <TextBlock Text="{Binding Initials}" FontFamily="{StaticResource DisplayFont}" FontSize="16"
-                                       Foreground="#F2FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                               Visibility="{Binding HasIcon, Converter={StaticResource Visible}}" />
-                    </Grid>
-                    <StackPanel Grid.Column="1" Margin="16,0,20,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontSize="15" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Byline}" FontSize="12" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
-                        <TextBlock Text="{Binding Description}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" TextTrimming="CharacterEllipsis"
-                                   Margin="0,3,0,0" ToolTip="{Binding Description}" Visibility="{Binding Downloading, Converter={StaticResource NotVisible}}" />
-                        <!-- Takes the description's place while the mod downloads, so the row keeps its height -->
-                        <DockPanel Margin="0,3,0,0" Visibility="{Binding Downloading, Converter={StaticResource Visible}}">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressText}" FontSize="12.5" Foreground="{DynamicResource SubTextBrush}" Margin="12,0,0,0" />
-                            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4" VerticalAlignment="Center" BorderThickness="0"
-                                         IsIndeterminate="{Binding NoTotal}" AutomationProperties.Name="Download progress"
-                                         Background="{DynamicResource LineBrush}" Foreground="{DynamicResource AccentBrush}" />
-                        </DockPanel>
-                    </StackPanel>
-                    <Button Grid.Column="2" VerticalAlignment="Center" MinWidth="96" Click="OnInstall" Tag="{Binding}"
-                            Content="{Binding ActionText}" IsEnabled="{Binding CanInstall}">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding CanInstall}" Value="False">
-                                        <Setter Property="Background" Value="{DynamicResource HoverBg}" />
-                                        <Setter Property="Foreground" Value="{DynamicResource SubTextBrush}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                </Grid>
-            </Border>
-            <DataTemplate.Triggers>
-                <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
-                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource HoverBg}" />
-                </Trigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
+        <ResourceDictionary Source="ListingRow.xaml" />
     </UserControl.Resources>
 
     <Grid>
@@ -99,7 +47,7 @@
                 </StackPanel>
 
                 <TextBlock x:Name="SourceText" Style="{StaticResource Body}" Margin="0,0,0,8" Visibility="Collapsed" />
-                <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" />
+                <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" Button.Click="OnInstall" />
 
                 <TextBlock Margin="0,20,0,0" Style="{StaticResource Body}"
                            Text="Made a mod? Send it in, code mods and game mods both. This opens a form on GitHub, where you need a free account. Every mod is looked at before it shows up here." />

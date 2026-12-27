@@ -40,6 +40,8 @@ program wouldn't. Mods with code run inside the game, outside the sandbox.
 - **Mods**: every installed mod, code mods and game mods, with their state (running, needs your OK, off, failed).
 - **Mod Marketplace**: free mods you can install with one click. The list is in the
   [pawns-marketplace](https://github.com/bananabatch/pawns-marketplace) repository.
+- **Community Hangar**: the game mods players share in the game's own hangar. Search, sort and install them without starting
+  the game.
 - **Modding guide**: how to write mods, readable in the window, with the guide and a ready-to-build starter project to
   save.
 - **Settings**: colour schemes, un-inject (the game goes back to normal, the loader stays so you can switch it
