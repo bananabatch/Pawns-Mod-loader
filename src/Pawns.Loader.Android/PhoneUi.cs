@@ -31,6 +31,18 @@ static class PhoneUi
         foreach (Node child in modal.Content.GetChildren()) child.QueueFree();
     }
 
+    /// <summary>A card at the end of the popup, for one mod.</summary>
+    public static VBoxContainer CardIn(UiModal modal)
+    {
+        PanelContainer card = UiKit.Card(12f, 10f);
+        card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var box = new VBoxContainer();
+        box.AddThemeConstantOverride("separation", Mathf.RoundToInt(AppTheme.S(6f)));
+        card.AddChild(box);
+        modal.Content.AddChild(card);
+        return box;
+    }
+
     public static void Text(UiModal modal, string text, UiColor? color = null, int size = 13) => modal.Content.AddChild(Label(text, color ?? AppTheme.TextPrimary, size));
 
     public static Label Label(string text, UiColor color, int size = 12)

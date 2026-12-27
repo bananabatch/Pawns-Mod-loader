@@ -328,7 +328,7 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
         foreach (ZipItem item in apk.Items)
         {
             cancel.ThrowIfCancellationRequested();
-            if (item.Name == AppLayout.Manifest) app.Add(item.Name, manifest.Change(o.Package, o.Label), compress: true);
+            if (item.Name == AppLayout.Manifest) app.Add(item.Name, manifest.Change(o.Package, o.Label, sees: BuildOptions.PhonePatcher), compress: true);
             else if (item.Name == AppLayout.Resources) app.Add(item.Name, resources.WithPackage(o.Package), compress: false); // newer Androids refuse it compressed
             else if (icons.TryGetValue(item.Name, out string? icon)) app.Add(item.Name, ours.Icons[icon], compress: false);
             else if (item.Name != AppLayout.CompiledGame && !IsOldSignature(item.Name)) app.Copy(apk, item);

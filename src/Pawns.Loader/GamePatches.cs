@@ -287,6 +287,7 @@ static class GamePatches
         menuReached = true;
         PhoneMods.MenuReady(__instance);
         PhoneBans.MenuReady(__instance);
+        PhoneHandover.MenuReady(__instance);
 #else
         try
         {

@@ -25,6 +25,7 @@ static class ApkCheck
 
         var manifest = new Manifest(zip.Read(AppLayout.Manifest));
         if (manifest.Package != options.Package || manifest.Label != options.Label || !manifest.AsksToKeepData) throw Wrong("its manifest didn't change the way it should");
+        if (!manifest.Sees.Contains(BuildOptions.PhonePatcher)) throw Wrong("it can't see Pawns Patcher");
         if (manifest.Texts.Any(t => t.Contains(oldPackage, StringComparison.Ordinal))) throw Wrong("its manifest still has the normal game's name");
         if (new ResourceTable(zip.Read(AppLayout.Resources)).Package != options.Package) throw Wrong("its resources still have the normal game's name");
         if (!manifest.ExtractsLibraries && zip.Items.Any(i => i.Method != 0 && i.Name.StartsWith("lib/", StringComparison.Ordinal))) throw Wrong("a library is compressed");

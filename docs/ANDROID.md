@@ -101,12 +101,16 @@ and copying worlds with the patcher.
 
 ## Adding mods
 
-1. Get a mod file onto your phone. It ends in `.spacemod`. You can download the free mods of the marketplace with the phone's
-   browser, from [its folder of mods](https://github.com/bananabatch/pawns-marketplace/tree/main/mods).
-2. Open **Modded RF (Pawns)** and tap **CODE MODS** on the main menu.
-3. Tap **ADD A MOD** and pick the file. A `.zip` or `.dll` works too, if there is a mod in it.
-4. If the mod has code, the game shows what it found in it and asks whether to allow it.
-5. Tap **RESTART GAME**. Code mods start together with the game.
+The marketplace is a list of free mods, the same one as on a PC. There are three ways to add mods:
+
+- **In Pawns Patcher:** tap **Free mods** and then **Get** on each one you want. You can do that while the modded game is still
+  being made, too. Then open the modded game: it downloads them when you are on its main menu.
+- **In the modded game:** tap **CODE MODS** on the main menu and then **GET MODS**. Use this if a PC made your game.
+- **From a file:** tap **CODE MODS**, then **ADD A FILE**, and pick a mod file on your phone. It ends in `.spacemod`. A `.zip` or
+  `.dll` works too, if there is a mod in it.
+
+If a mod has code, the game shows what it found in it and asks whether to allow it. Then tap **RESTART GAME**, because code
+mods start together with the game.
 
 On the same screen you can switch mods off, remove them, and see why one didn't start. Mods without code are under
 **MODS**, as in the normal game.
@@ -247,8 +251,8 @@ the patcher. It can have the names of your mods and worlds in it, so look throug
 ## What is different from the PC
 
 - **It is a first test version.** Some things will be rough.
-- **There is no manager window.** The **CODE MODS** screen in the game does its work. You pick mod files yourself, because
-  there is no marketplace page on the phone yet. Mods that were banned from the marketplace don't run here either.
+- **There is no manager window.** The **CODE MODS** screen in the game does its work, and the marketplace is there and in
+  Pawns Patcher. Mods that were banned from the marketplace don't run here either.
 - **Some mods need phone support from their maker.** A mod made for a PC may ask for a right click, have text that is too
   small to read, or have buttons that are too small to hit.
 - **Bigger mods can be slow.** A phone has less memory and a weaker graphics chip than most PCs, and mods with many effects
@@ -291,8 +295,8 @@ differently. This comes on top of the [modding guide](MODDING.md). The names bel
   Never put a path together from drive letters or `AppData`.
 - On a phone, code runs from a protected copy, and `CodeDirectory` is that copy. Other apps may be able to change
   `ModDirectory`, so never load code from there.
-- `OS.GetUserDataDir()` works for settings, but on a phone it is a private folder of the app. Players can't see it, and backups
-  don't include it.
+- Keep settings in `context.ConfigDirectory` (Pawns Mod Loader 1.5.4 or newer). `OS.GetUserDataDir()` works too, but on a phone it
+  is a private folder of the app. Players can't see it, and backups don't include it.
 - Spell file names with the same capital letters as the files have.
 
 **No Windows-only code.** No `DllImport` of Windows libraries, no registry, no starting of programs, and no native

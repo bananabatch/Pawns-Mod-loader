@@ -16,20 +16,22 @@ using static Pawns.Loader.PhoneUi;
 namespace Pawns.Loader;
 
 /// <summary>
-/// The code mods screen inside the game, for phones: what the manager window does on a PC. It adds mods from a file, asks
-/// before new code runs, switches mods on and off and shows what went wrong. Changes count from the next start.
+/// The code mods screen inside the game, for phones: what the manager window does on a PC. It adds mods from a file or from
+/// the marketplace, asks before new code runs, switches mods on and off and shows what went wrong. Changes count from the next start.
 /// </summary>
 static class PhoneMods
 {
     static bool changed;
-    static bool adding;
+    /// <summary>What is going on with a mod that is being added, or null.</summary>
+    static string? busy;
     static int fills;
     /// <summary>The code mods screen that was opened last.</summary>
     static UiModal? screen;
     /// <summary>How adding a mod went, if no code mods screen was open to say it.</summary>
     static (string Text, bool Problem)? missed;
 
-    const string StillAdding = "A mod is being added. Wait a moment, then try again.";
+    public const string StillAdding = "A mod is being added. Wait until it is done, then try again.";
+    public static bool Busy => busy != null;
 
     static string ModsRoot => Path.Combine(Entry.GameDataRoot, "mods");
     static LoaderSettings Settings => LoaderSettings.Load(Entry.LoaderDir);
@@ -72,23 +74,32 @@ static class PhoneMods
             Pawns.Api.PawnsCommands.Register("add-mod", name => Add(Open(menu), File.ReadAllBytes(Path.Combine(Entry.SharedDir, "test", Path.GetFileName(name)))));
     }
 
+    /// <summary>The code mods screen that is open, or a new one.</summary>
+    public static UiModal OpenScreen(Node owner) => screen != null && IsOpen(screen) ? screen : Open(owner);
+
     static UiModal Open(Node owner)
     {
         UiModal modal = Popup(owner, "Code mods");
-        modal.AddAction("ADD A MOD", () => PickFile(modal));
+        modal.AddAction("GET MODS", () => PhoneMarket.Open(modal));
+        modal.AddAction("ADD A FILE", () => PickFile(modal));
         modal.AddAction("RESTART GAME", () => Restart(modal), primary: true);
         Text(modal, "Looking at your mods...", AppTheme.TextSecondary);
-        if (adding) modal.SetStatus("Adding the mod...", problem: false);
-        else if (missed is { } last) modal.SetStatus(last.Text, last.Problem);
+        if (!ShowBusy(modal) && missed is { } last) modal.SetStatus(last.Text, last.Problem);
         missed = null;
         screen = modal;
         Fill(modal);
         return modal;
     }
 
+    public static bool ShowBusy(UiModal modal)
+    {
+        if (busy != null) modal.SetStatus(busy, problem: false);
+        return busy != null;
+    }
+
     public static void Restart(UiModal modal)
     {
-        if (adding) modal.SetStatus(StillAdding);
+        if (Busy) modal.SetStatus(StillAdding);
         else GameRestart.Now(modal);
     }
 
@@ -114,7 +125,7 @@ static class PhoneMods
         var bans = settings.Bans;
 
         if (mods.Count == 0)
-            Text(modal, "No code mods yet. Get a mod file (it ends in .spacemod) onto your phone, then tap ADD A MOD and pick it.");
+            Text(modal, "No code mods yet. Tap GET MODS for the free ones on the marketplace. If you have a mod file (it ends in .spacemod), tap ADD A FILE and pick it.");
         foreach (var (mod, hash) in mods) Row(modal, mod, hash, settings, bans);
 
         if (changed) Text(modal, "Restart the game to use your changes.", AppTheme.WarningBright);
@@ -124,13 +135,7 @@ static class PhoneMods
 
     static void Row(UiModal modal, PawnsPackage mod, string hash, LoaderSettings settings, IReadOnlyDictionary<string, string> bans)
     {
-        PanelContainer card = UiKit.Card(12f, 10f);
-        card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", Mathf.RoundToInt(AppTheme.S(6f)));
-        card.AddChild(box);
-        modal.Content.AddChild(card);
-
+        VBoxContainer box = CardIn(modal);
         ModHost.Entry? now = ModHost.Entries.FirstOrDefault(e => e.Package.Id == mod.Id && e.Package.Version == mod.Version);
         bool allowed = settings.IsApproved(mod.Id, hash);
         string by = mod.Author.Length > 0 ? " by " + mod.Author : "";
@@ -182,7 +187,7 @@ static class PhoneMods
 
     static void PickFile(UiModal modal)
     {
-        if (adding) { modal.SetStatus(StillAdding); return; }
+        if (Busy) { modal.SetStatus(StillAdding); return; }
         // Android has no file type for .spacemod, so the picker shows every file and the content is checked instead.
         NativeFilePicker.OpenFile(modal, "*", "Mod", "Pick a mod file", path =>
         {
@@ -195,53 +200,118 @@ static class PhoneMods
 
     static void Add(UiModal modal, byte[] bytes)
     {
-        if (adding) { modal.SetStatus(StillAdding); return; }
-        adding = true;
-        modal.SetStatus("Adding the mod...", problem: false);
+        if (Busy) { modal.SetStatus(StillAdding); return; }
+        Say(modal, "Adding the mod...");
         var bans = Settings.Bans;
-        InBackground(() =>
+        InBackground(() => Install(bytes, bans, null), added =>
         {
-            Dictionary<string, byte[]> files = ModFile.Read(bytes, ModsRoot);
-            if (ModInstaller.IdOf(files) is { } id && bans.TryGetValue(id, out string? reason))
-                throw new InvalidOperationException(PhoneBans.Text(id, reason) + " It was not added.");
-            // The fingerprint comes from the picked file itself, because other apps may be able to change the mods folder.
-            string hash = PawnsPackage.ContentHash(files.Where(f => PawnsPackage.IsCodeFile(f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal));
-            PawnsPackage mod = ModInstaller.InstallFiles(files, ModsRoot);
-            ModStore.InvalidateCache();
-            if (mod.HasCode && mod.CodeHash() != hash)
-                throw new InvalidDataException($"Something changed the code of {mod.Name} while it was being added, so don't allow it. Remove it and add it again.");
-            return (Mod: mod, Hash: hash);
-        }, added =>
-        {
-            adding = false;
             var (mod, hash) = added;
-            Log.Info($"Added {mod.Id} {mod.Version}{(mod.HasCode ? ", with code" : "")}");
-            changed |= mod.HasCode;
-            UiModal? list = Tell(modal, mod.HasCode ? "" : $"{mod.Name} is added. It has no code, so you find it under MODS on the main menu.", problem: false);
+            UiModal? list = Tell(modal, mod.HasCode ? "" : WithoutCode(mod), problem: false);
             if (list != null && mod.HasCode && !Settings.IsApproved(mod.Id, hash)) AskToAllow(list, mod, hash, list);
-        }, problem =>
-        {
-            adding = false;
-            Tell(modal, problem, problem: true);
-        });
+            PhoneHandover.Changed();
+        }, problem => Tell(modal, problem, problem: true));
     }
 
-    /// <summary>
-    /// Says how adding a mod went and refreshes the list. A big mod takes a while, so the screen it was added from may be closed
-    /// by now. Then it goes to the one that is open instead, or waits for the next one.
-    /// </summary>
-    /// <returns>The screen that shows it, or null if none is open.</returns>
+    /// <summary>Gets mods from the marketplace, one after the other, and then asks about their code.</summary>
+    /// <param name="each">Told about each one that is through, and whether it was added.</param>
+    /// <param name="ended">Called after the last one.</param>
+    public static void Get(UiModal from, IReadOnlyList<Marketplace.Listing> wanted, Action<Marketplace.Listing, bool>? each, Action ended)
+    {
+        var added = new List<(PawnsPackage Mod, string Hash)>();
+        var problems = new List<string>();
+        Next(0);
+
+        void Next(int i)
+        {
+            if (i == wanted.Count) { End(); return; }
+            Marketplace.Listing listing = wanted[i];
+            string count = wanted.Count > 1 ? $" ({i + 1} of {wanted.Count})" : "";
+            Say(from, $"Getting {listing.Name}{count}...");
+            var bans = Settings.Bans;
+            var progress = new Steps(arrived => Say(from, arrived.Part == 1 ? $"Adding {listing.Name}{count}..." : $"Getting {listing.Name}{count}: {arrived}"));
+            InBackground(async () => Install(await Marketplace.Get(listing, progress), bans, listing), mod =>
+            {
+                added.Add(mod);
+                each?.Invoke(listing, true);
+                Next(i + 1);
+            }, problem =>
+            {
+                problems.Add($"{listing.Name} could not be added: {problem.TrimEnd('.')}.");
+                each?.Invoke(listing, false);
+                Next(i + 1);
+            });
+        }
+
+        void End()
+        {
+            string text = added.Count switch
+            {
+                0 => "",
+                1 => added[0].Mod.HasCode ? $"{added[0].Mod.Name} is added. Restart the game when you have everything you want." : WithoutCode(added[0].Mod),
+                _ => $"{added.Count} mods are added. Restart the game when you have everything you want.",
+            };
+            if (problems.Count > 0) text = $"{text} {string.Join(' ', problems)} You can try again under GET MODS.".Trim();
+            UiModal? shown = Tell(from, text, problems.Count > 0);
+            if (shown != null) AskInTurn(shown, added.Where(a => a.Mod.HasCode && !Settings.IsApproved(a.Mod.Id, a.Hash)).ToList(), 0);
+            ended();
+        }
+    }
+
+    /// <summary>How far a download is. It says so on a thread of its own, and only the main one may touch the screen.</summary>
+    sealed class Steps(Action<Arrived> show) : IProgress<Arrived>
+    {
+        public void Report(Arrived arrived) => Callable.From(() => show(arrived)).CallDeferred();
+    }
+
+    static void AskInTurn(UiModal owner, List<(PawnsPackage Mod, string Hash)> mods, int i)
+    {
+        if (i == mods.Count || !IsOpen(owner)) return;
+        AskToAllow(owner, mods[i].Mod, mods[i].Hash, screen, fromMarketplace: true).Closed += () => AskInTurn(owner, mods, i + 1);
+    }
+
+    /// <param name="listing">What the marketplace says the file is, or null when the player picked it.</param>
+    static (PawnsPackage Mod, string Hash) Install(byte[] bytes, IReadOnlyDictionary<string, string> bans, Marketplace.Listing? listing)
+    {
+        Dictionary<string, byte[]> files = ModFile.Read(bytes, ModsRoot);
+        if (listing != null) Marketplace.RequireSameMod(listing, files);
+        if (ModInstaller.IdOf(files) is { } id && bans.TryGetValue(id, out string? reason))
+            throw new InvalidOperationException(PhoneBans.Text(id, reason) + " It was not added.");
+        // The fingerprint comes from the file itself, because other apps may be able to change the mods folder.
+        string hash = PawnsPackage.ContentHash(files.Where(f => PawnsPackage.IsCodeFile(f.Key)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal));
+        PawnsPackage mod = ModInstaller.InstallFiles(files, ModsRoot);
+        ModStore.InvalidateCache();
+        if (mod.HasCode && mod.CodeHash() != hash)
+            throw new InvalidDataException($"Something changed the code of {mod.Name} while it was being added, so don't allow it. Remove it and add it again.");
+        Log.Info($"Added {mod.Id} {mod.Version}{(mod.HasCode ? ", with code" : "")}{(listing != null ? ", from the marketplace" : "")}");
+        changed |= mod.HasCode;
+        return (mod, hash);
+    }
+
+    static string WithoutCode(PawnsPackage mod) => $"{mod.Name} is added. It has no code, so you find it under MODS on the main menu.";
+
+    /// <summary>The mods that are here and in use, with and without code: id and version.</summary>
+    public static Dictionary<string, string> Installed() => PawnsPackage.ScanInstalled(ModsRoot).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First().Version);
+
+    /// <summary>Says what is going on, on whatever screen of ours is open.</summary>
+    static void Say(UiModal from, string text)
+    {
+        busy = text;
+        Shown(from)?.SetStatus(text, problem: false);
+    }
+
+    /// <summary>The screen a mod was added from or, if that is closed by now, the code mods screen. Null when neither is open.</summary>
+    static UiModal? Shown(UiModal from) => IsOpen(from) ? from : screen != null && IsOpen(screen) ? screen : null;
+
+    /// <summary>Says how adding a mod went and refreshes the list. If no screen of ours is open any more, that waits for the next one.</summary>
+    /// <returns>The screen that shows it, or null.</returns>
     static UiModal? Tell(UiModal from, string text, bool problem)
     {
-        UiModal? list = IsOpen(from) ? from : screen != null && IsOpen(screen) ? screen : null;
-        if (list == null)
-        {
-            missed = (text, problem);
-            return null;
-        }
-        list.SetStatus(text, problem);
-        Fill(list);
-        return list;
+        busy = null;
+        UiModal? shown = Shown(from);
+        if (shown != null) shown.SetStatus(text, problem);
+        else missed = (text, problem);
+        if (screen != null && IsOpen(screen)) Fill(screen);
+        return shown;
     }
 
     /// <summary>The game's own import, on whatever thread it runs, put a mod with code here. Its code has to be allowed too.</summary>
@@ -261,17 +331,17 @@ static class PhoneMods
     /// Makes the protected copy first and shows what is in that copy, so the player decides about exactly the code that would run.
     /// </summary>
     /// <param name="list">The code mods screen, if it is open.</param>
-    static void AskToAllow(Node owner, PawnsPackage mod, string hash, UiModal? list)
+    static UiModal AskToAllow(Node owner, PawnsPackage mod, string hash, UiModal? list, bool fromMarketplace = false)
     {
         UiModal modal = Popup(owner, $"Allow {mod.Name}?");
         if (Settings.Bans.TryGetValue(mod.Id, out string? reason))
         {
             Text(modal, PhoneBans.Text(mod.Name, reason) + " Its code won't run.");
             modal.AddAction("CLOSE", modal.Close, primary: true);
-            return;
+            return modal;
         }
         Text(modal, "Looking at the code...", AppTheme.TextSecondary);
-        InBackground(() => ApprovalText(mod, hash, CodeStore.Protect(mod, hash)), text =>
+        InBackground(() => ApprovalText(mod, hash, CodeStore.Protect(mod, hash), fromMarketplace), text =>
         {
             if (!IsOpen(modal)) return;
             Clear(modal);
@@ -295,11 +365,13 @@ static class PhoneMods
             Clear(modal);
             Text(modal, "This mod can't be allowed right now: " + problem);
         });
+        return modal;
     }
 
-    static string ApprovalText(PawnsPackage mod, string hash, string codeDirectory)
+    static string ApprovalText(PawnsPackage mod, string hash, string codeDirectory, bool fromMarketplace)
     {
-        var text = new StringBuilder($"{mod.Name} {mod.Version}{(mod.Author.Length > 0 ? " by " + mod.Author : "")} contains code. Unless you got it from the marketplace, nobody has checked it. "
+        var text = new StringBuilder($"{mod.Name} {mod.Version}{(mod.Author.Length > 0 ? " by " + mod.Author : "")} contains code. "
+            + (fromMarketplace ? "It comes from the marketplace, where a person looks at every version before it is added. That helps, but it is not a promise that it is safe. " : "Unless you got it from the marketplace, nobody has checked it. ")
             + "A code mod can do anything this game can do on your phone, like changing your worlds and using the internet, so only allow it if you trust the person who made it.\n\n");
         List<CodeScan.Finding> findings;
         try { findings = CodeScan.Folder(codeDirectory); }
@@ -332,6 +404,7 @@ static class PhoneMods
                 CodeStore.Remove(mod.Id);
                 Log.Info("Removed " + mod.Id);
                 changed = true;
+                PhoneHandover.Changed();
             }
             catch (Exception e) { list.SetStatus($"Could not remove {mod.Name}: {e.Message}"); }
             Fill(list);

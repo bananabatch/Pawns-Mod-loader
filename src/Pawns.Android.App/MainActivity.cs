@@ -21,19 +21,19 @@ namespace PhonePatcher;
 /// <summary>The one page of the app. It shows what <see cref="Maker"/> is doing and what the player can do next.</summary>
 [Activity(MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.UiMode)]
-public sealed class MainActivity : Activity
+public sealed partial class MainActivity : Activity
 {
     const string Guide = "https://github.com/bananabatch/Pawns-Mod-loader/blob/android/docs/ANDROID.md";
-    const string Mods = "https://github.com/bananabatch/pawns-marketplace/tree/main/mods";
     const string Releases = "https://github.com/bananabatch/Pawns-Mod-loader/releases";
     const string AboutBlock = "https://support.google.com/android/answer/17065026";
     const int SaveKey = 1, OpenKey = 2, AllowInstalls = 3, Answer = 4;
 
     static readonly Color Text = Color.ParseColor("#ECEEF1"), Soft = Color.ParseColor("#A4A9B1"), Accent = Color.ParseColor("#E2792F"), Line = Color.ParseColor("#3A3E45"),
-        Panel = Color.ParseColor("#1D1F23"), Bad = Color.ParseColor("#F0837C");
+        Panel = Color.ParseColor("#1D1F23"), Bad = Color.ParseColor("#F0837C"), Good = Color.ParseColor("#7FC98B");
 
     static MainActivity? front;
     LinearLayout page = null!;
+    ScrollView scroll = null!;
     TextView? step, detail;
     ProgressBar? bar;
 
@@ -41,7 +41,7 @@ public sealed class MainActivity : Activity
     {
         base.OnCreate(saved);
         page = new LinearLayout(this) { Orientation = Orientation.Vertical };
-        var scroll = new ScrollView(this) { FillViewport = true };
+        scroll = new ScrollView(this) { FillViewport = true };
         scroll.AddView(page);
         SetContentView(scroll);
         // Android 15 draws apps behind its bars, so the page keeps clear of them itself.
@@ -81,8 +81,8 @@ public sealed class MainActivity : Activity
 
     void Show(bool onlyProgress)
     {
-        if (onlyProgress && step != null) ShowProgress();
-        else Draw();
+        if (!onlyProgress) Draw();
+        else if (step != null) ShowProgress(); // not when the marketplace is open
     }
 
     void ShowProgress()
@@ -100,6 +100,11 @@ public sealed class MainActivity : Activity
         step = detail = null;
         bar = null;
         Window!.ClearFlags(WindowManagerFlags.KeepScreenOn);
+        if (onMods)
+        {
+            DrawMods();
+            return;
+        }
 
         Add("Pawns Patcher", 26, Text, bottom: 14);
         if (Maker.Problem is { } problem) Problem(problem);
@@ -113,6 +118,8 @@ public sealed class MainActivity : Activity
             case Step.Making:
                 Working("You can turn the screen off or open another app. This goes on by itself.");
                 Button("Cancel", Maker.Cancel);
+                Add("Meanwhile you can pick mods for it.", 16, Soft, top: 12);
+                ModsButton();
                 break;
             case Step.Installing:
                 Working(Maker.Progress.Fraction < 1 ? "Stay on this page until Android asks you." : null);
@@ -150,6 +157,7 @@ public sealed class MainActivity : Activity
     {
         if (Maker.Installed == null) return;
         Button("Open the modded game", OpenGame);
+        ModsButton();
         KeyLinks();
     }
 
@@ -159,6 +167,7 @@ public sealed class MainActivity : Activity
         Add("The normal Rocket Foundry for Android can't run code mods. This app makes a second one that can. It takes the official game, adds Pawns Mod Loader and installs it beside the normal one, which stays as it is, with its worlds.", 16, Soft);
         Needs();
         Button(Maker.MadeBefore ? "Go on to installing" : "Make the modded game", TryMake, main: true);
+        ModsButton();
         if (!File.Exists(Maker.KeyFile)) Link("Did you make it before, on a PC or another phone? Use a key you saved", PickKey);
         else Link("Use a key you saved", PickKey);
         FreeUp();
@@ -172,6 +181,7 @@ public sealed class MainActivity : Activity
         Needs();
         Button(Maker.MadeBefore ? "Go on to installing" : "Make the new version", TryMake, main: true);
         Button("Open the modded game", OpenGame);
+        ModsButton();
         KeyLinks();
         FreeUp();
     }
@@ -188,10 +198,9 @@ public sealed class MainActivity : Activity
     void Ready(string version)
     {
         Add($"Your modded game is up to date ({version}).", 18, Text);
-        Add("To add mods, download a mod file (it ends in .spacemod), open the modded game, tap CODE MODS and then ADD A MOD.", 16, Soft);
         Button("Open the modded game", OpenGame, main: true);
-        Button("Get free mods", () => Open(Mods));
-        Add("A code mod can do anything the game can do on your phone, so only take mods from people you trust.", 14, Soft);
+        ModsButton();
+        Add("In the game, your mods are under CODE MODS on the main menu. There you can also add a mod file (it ends in .spacemod) from your phone.", 16, Soft);
         Add("When a new version of the game comes out, open this app again and make the new one.", 16, Soft, top: 16);
         OtherKey();
         KeyLinks();
@@ -401,15 +410,15 @@ public sealed class MainActivity : Activity
         return view;
     }
 
-    void Button(string text, Action pressed, bool main = false)
+    void Button(string text, Action pressed, bool main = false, LinearLayout? into = null)
     {
-        var button = new Button(this) { Text = text, TextSize = 17, Background = new RippleDrawable(Android.Content.Res.ColorStateList.ValueOf(Color.Argb(60, 255, 255, 255)), Box(main ? Accent : Panel, main ? Accent : Line), null) };
+        var button = new Button(this) { Text = text, TextSize = 17, Background = new RippleDrawable(Android.Content.Res.ColorStateList.ValueOf(Color.Argb(60, 255, 255, 255)), Box(main ? Accent : into != null ? Line : Panel, main ? Accent : Line), null) };
         button.SetAllCaps(false);
         button.SetTextColor(Color.White);
         button.SetMinHeight(Dp(54));
         button.StateListAnimator = null;
         button.Click += (_, _) => pressed();
-        page.AddView(button, Wide(Dp(10), Dp(6)));
+        (into ?? page).AddView(button, Wide(Dp(10), Dp(6)));
     }
 
     void Link(string text, Action pressed, LinearLayout? into = null)

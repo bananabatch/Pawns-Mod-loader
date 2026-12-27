@@ -58,7 +58,7 @@ static class Maker
     static string Work => Path.Combine(Files, "work");
     static string Payload => Path.Combine(Files, "payload");
     public static string KeyFile => Path.Combine(Files, "key", "phone-key.pfx");
-    static readonly string GamePackage = new BuildOptions { Cache = "", Payload = "", KeyFile = "" }.Package;
+    public static readonly string GamePackage = new BuildOptions { Cache = "", Payload = "", KeyFile = "" }.Package;
 
     public static BuildOptions Options => new() { Cache = Work, Payload = Payload, KeyFile = KeyFile };
 

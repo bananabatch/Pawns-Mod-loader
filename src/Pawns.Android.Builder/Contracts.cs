@@ -11,6 +11,8 @@ public sealed record BuildOptions
     /// <summary>The app's identity on the phone. Final after the first release: another name is another app with empty saves.</summary>
     public string Package { get; init; } = "io.github.bananabatch.pawnsmodloader.game";
     public string Label { get; init; } = "Modded RF (Pawns)";
+    /// <summary>The app that makes the game on the phone itself. Android hides other apps, so the game's manifest has to name the one it talks to.</summary>
+    public const string PhonePatcher = "io.github.bananabatch.pawnsmodloader";
     /// <summary>Marks the app as a test build, which also runs a loader from shared storage. Never for players.</summary>
     public bool TestBuild { get; init; }
     /// <summary>Downloads and finished parts are kept here, so the next build is quick.</summary>

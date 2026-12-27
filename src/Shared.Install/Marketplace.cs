@@ -41,6 +41,18 @@ public static class Marketplace
     {
         /// <summary>One line under the name, such as "Code mod by Somebody, version 1.2.0".</summary>
         public string Byline => $"{(IsCode ? "Code mod" : "Game mod")}{(string.IsNullOrWhiteSpace(Author) ? "" : " by " + Author)}, version {Version}";
+
+        /// <summary>The start of the description. Some makers write a whole page, and on a phone that would push everything else away.</summary>
+        public string Beginning
+        {
+            get
+            {
+                const int most = 180;
+                if (Description.Length <= most + 60) return Description;
+                int end = Description.LastIndexOf(' ', most);
+                return Description[..(end > 0 ? end : most)].TrimEnd(',', '.', ':', ';', ' ') + "…";
+            }
+        }
     }
 
     public static async Task<List<Listing>> Fetch(string url)
