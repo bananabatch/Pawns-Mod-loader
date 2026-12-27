@@ -13,20 +13,25 @@ using Pawns.Manager.Services;
 
 namespace Pawns.Manager.Pages;
 
-/// <summary>The game's community hangar: the list comes from its server a piece at a time, already searched and sorted.</summary>
-public partial class HangarPage : UserControl
+/// <summary>
+/// The part of the marketplace with the game's community hangar: the list comes from its server a piece at a time, already
+/// searched and sorted.
+/// </summary>
+public partial class HangarSection : UserControl
 {
     readonly ObservableCollection<ListingView> rows = new();
     readonly HashSet<string> shown = new(StringComparer.Ordinal);
     /// <summary>The rows that are downloading. A search shows them again as they are.</summary>
     readonly Dictionary<string, ListingView> downloading = new(StringComparer.Ordinal);
     readonly DispatcherTimer typing = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    HashSet<string> taken = new();
+    string text = "";
     CancellationTokenSource asking = new(), looking = new();   // for the list, and for its pictures
     string order = Hangar.Orders[0].Code;
     string? category, next;
     bool loadedOnce;
 
-    public HangarPage()
+    public HangarSection()
     {
         InitializeComponent();
         Rows.ItemsSource = rows;
@@ -55,21 +60,19 @@ public partial class HangarPage : UserControl
         var mine = (asking = new CancellationTokenSource()).Token;
         if (fresh)
         {
-            rows.Clear();
-            shown.Clear();
             next = null;
             looking.Cancel();
             looking = new CancellationTokenSource();
-            Scroller.ScrollToTop();
         }
         More.Visibility = Visibility.Collapsed;
         Say("Asking the hangar…");
         try
         {
-            var batch = await Hangar.Search(order, category, Search.Text, next, mine);
+            var batch = await Hangar.Search(order, category, text, next, mine);
             if (mine.IsCancellationRequested) return;
+            if (fresh) Clear();   // only now, or the page would jump
             next = batch.Next;
-            foreach (var mod in batch.Mods.Where(m => shown.Add(m.Listing.Id)))
+            foreach (var mod in batch.Mods.Where(m => !taken.Contains(m.Listing.Id) && shown.Add(m.Listing.Id)))
             {
                 if (downloading.TryGetValue(mod.Listing.Id, out var busy))
                 {
@@ -84,15 +87,22 @@ public partial class HangarPage : UserControl
             Compare();
             More.Content = "Show more";
             More.Visibility = next != null ? Visibility.Visible : Visibility.Collapsed;
-            Say(rows.Count == 0 ? "No mod matches." : "");
+            Say(rows.Count == 0 ? "No mod in this section matches." : "");
         }
         catch (Exception e)
         {
             if (mine.IsCancellationRequested) return;
+            if (fresh) Clear();
             Say(e is System.Net.Http.HttpRequestException or TaskCanceledException ? "Couldn't reach the hangar. Check your internet connection and try again." : "Couldn't load the hangar: " + e.Message);
             More.Content = "Try again";
             More.Visibility = Visibility.Visible;
         }
+    }
+
+    void Clear()
+    {
+        rows.Clear();
+        shown.Clear();
     }
 
     static async Task LoadPicture(ListingView row, Hangar.Mod mod, CancellationToken cancel)
@@ -118,21 +128,24 @@ public partial class HangarPage : UserControl
         Status.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    void OnSearch(object sender, TextChangedEventArgs e)
+    /// <summary>Looks for something else once the typing pauses.</summary>
+    public void Search(string text)
     {
-        SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        this.text = text;
         typing.Stop();
-        typing.Start();   // asks when the typing pauses
+        typing.Start();
     }
 
-    void OnReload(object sender, RoutedEventArgs e) => _ = Load(fresh: true);
-    void OnMore(object sender, RoutedEventArgs e) => _ = Load(fresh: false);
+    public void Reload() => _ = Load(fresh: true);
 
-    void OnWebsite(object sender, RoutedEventArgs e)
+    /// <summary>The mods of the other section. A mod in the hangar that uses one of their ids is a different one, so it stays out.</summary>
+    public void LeaveOut(IEnumerable<string> ids)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Hangar.Website) { UseShellExecute = true }); }
-        catch (Exception ex) { Shell.Toast("Could not open the link: " + ex.Message); }
+        taken = ids.ToHashSet(StringComparer.Ordinal);
+        foreach (var row in rows.Where(r => taken.Contains(r.Listing.Id)).ToList()) rows.Remove(row);
     }
+
+    void OnMore(object sender, RoutedEventArgs e) => _ = Load(fresh: false);
 
     async void OnInstall(object sender, RoutedEventArgs e)
     {

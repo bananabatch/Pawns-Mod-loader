@@ -10,6 +10,7 @@ using Pawns.Shared;
 
 namespace Pawns.Manager.Pages;
 
+/// <summary>All mods in one place: the code mods of the marketplace first, then the game's community hangar.</summary>
 public partial class MarketPage : UserControl
 {
     List<Marketplace.Listing> listings = new();
@@ -23,7 +24,7 @@ public partial class MarketPage : UserControl
         UrlBox.Text = Shell.Settings.MarketplaceUrl;
         Loaded += async (_, _) =>
         {
-            if (loadedOnce) { if (listings.Count > 0) Show(); return; }
+            if (loadedOnce) { Show(); return; }
             loadedOnce = true;
             await Load(Marketplace.Url);
         };
@@ -31,38 +32,34 @@ public partial class MarketPage : UserControl
 
     async System.Threading.Tasks.Task Load(string url)
     {
-        ClosedTitle.Text = "Loading the marketplace…";
-        ClosedText.Text = "";
+        bool official = url == Marketplace.Official;
+        CodeTitle.Text = official ? "Code mods" : "Mods from another list";
+        CodeText.Text = "Loading the list…";
         OtherList.Visibility = Visibility.Collapsed;
         try
         {
-            listings = await Marketplace.Fetch(url);
-            Shell.Settings.MarketplaceUrl = url == Marketplace.Official ? "" : url;
+            // Game mods come from the hangar. The official list still has some, for managers that can't look in there.
+            listings = (await Marketplace.Fetch(url)).Where(l => l.IsCode || !official).ToList();
+            Shell.Settings.MarketplaceUrl = official ? "" : url;
             Shell.Settings.Save();
-            Closed.Visibility = Visibility.Collapsed;
-            Tools.Visibility = Visibility.Visible;
-            SourceText.Visibility = Visibility.Visible;
-            SourceText.Text = (listings.Count == 1 ? "One free mod" : $"{listings.Count} free mods")
-                + (url == Marketplace.Official ? ". " : $" from another list, {url}. ") + "Code mods still ask for your OK before they run.";
-            Show();
+            Community.LeaveOut(listings.Where(l => l.IsCode).Select(l => l.Id));
+            CodeText.Text = official ? "They can do things a game mod can't, and they ask for your OK before they run."
+                : $"They come from {url}. Code mods ask for your OK before they run.";
         }
         catch (Exception e)
         {
             listings.Clear();
-            Rows.ItemsSource = null;
-            Closed.Visibility = Visibility.Visible;
-            Tools.Visibility = Visibility.Collapsed;
-            SourceText.Visibility = Visibility.Collapsed;
             OtherList.Visibility = Visibility.Visible;
-            (ClosedTitle.Text, ClosedText.Text) = e switch
+            CodeText.Text = e switch
             {
-                System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound } when url == Marketplace.Official =>
-                    ("The marketplace isn't open yet.", "When it opens, its mods show up here, every one of them free. Until then you can load a mod list from an address you trust:"),
+                System.Net.Http.HttpRequestException { StatusCode: System.Net.HttpStatusCode.NotFound } when official =>
+                    "The list isn't online yet. Until it is, you can load a mod list from an address you trust:",
                 System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException =>
-                    ("Couldn't reach the marketplace.", "Check your internet connection and press Load list to try again. You can also load another mod list you trust:"),
-                _ => ("Couldn't load the marketplace.", e.Message),
+                    "Couldn't reach the list. Check your internet connection and press Load list to try again. You can also load another mod list you trust:",
+                _ => "Couldn't load the list: " + e.Message,
             };
         }
+        Show();
     }
 
     void Show()
@@ -70,13 +67,11 @@ public partial class MarketPage : UserControl
         var installed = PawnsPackage.ById(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot).ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal);
         string query = Search.Text.Trim();
         IEnumerable<Marketplace.Listing> shown = listings;
-        if (KindCode.IsChecked == true) shown = shown.Where(l => l.IsCode);
-        else if (KindGame.IsChecked == true) shown = shown.Where(l => !l.IsCode);
         if (query.Length > 0)
             shown = shown.Where(l => l.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Author.Contains(query, StringComparison.OrdinalIgnoreCase)
                                      || l.Description.Contains(query, StringComparison.OrdinalIgnoreCase));
-        Rows.ItemsSource = shown.Select(l =>
+        var rows = shown.Select(l =>
         {
             if (downloading.TryGetValue(l.Id, out var busy)) return busy;
             var row = new ListingView(l);
@@ -85,6 +80,8 @@ public partial class MarketPage : UserControl
             row.Offer(have != null, have != l.Version);
             return row;
         }).ToList();
+        Rows.ItemsSource = rows;
+        NoneText.Visibility = listings.Count > 0 && rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     async void OnLoadUrl(object sender, RoutedEventArgs e)
@@ -96,26 +93,27 @@ public partial class MarketPage : UserControl
     void OnUrlChanged(object sender, TextChangedEventArgs e) =>
         UrlHint.Visibility = UrlBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-    void OnSendIn(object sender, RoutedEventArgs e)
+    void OnSendIn(object sender, RoutedEventArgs e) => Browse(Marketplace.SendIn);
+    void OnWebsite(object sender, RoutedEventArgs e) => Browse(Hangar.Website);
+
+    static void Browse(string address)
     {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Marketplace.SendIn) { UseShellExecute = true }); }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true }); }
         catch (Exception ex) { Shell.Toast("Could not open the link: " + ex.Message); }
     }
 
     async void OnReload(object sender, RoutedEventArgs e)
     {
+        Community.Reload();
         await Load(Marketplace.Url);
-    }
-
-    void OnFilter(object sender, RoutedEventArgs e)
-    {
-        if (Rows != null && listings.Count > 0) Show();
     }
 
     void OnSearch(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (listings.Count > 0) Show();
+        Scroller.ScrollToTop();
+        Show();
+        Community.Search(Search.Text);
     }
 
     async void OnInstall(object sender, RoutedEventArgs e)

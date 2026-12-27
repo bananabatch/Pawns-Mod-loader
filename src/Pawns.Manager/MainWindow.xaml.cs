@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     readonly HomePage home = new();
     readonly ModsPage mods = new();
     readonly MarketPage market = new();
-    readonly HangarPage hangar = new();
     readonly GuidePage guide = new();
     readonly SettingsPage settings = new();
     readonly AboutPage about = new();
@@ -65,7 +64,6 @@ public partial class MainWindow : Window
         if (sender == NavHome) { Open(home, "Welcome to Pawns Mod Loader!"); home.Refresh(); }
         else if (sender == NavMods) { Open(mods, "Mods"); mods.Refresh(); }
         else if (sender == NavMarket) Open(market, "Mod Marketplace");
-        else if (sender == NavHangar) Open(hangar, "Community Hangar");
         else if (sender == NavGuide) Open(guide, "Modding guide");
         else if (sender == NavSettings) { Open(settings, "Settings"); settings.Refresh(); }
         else if (sender == NavAbout) Open(about, "About");
@@ -88,7 +86,7 @@ public partial class MainWindow : Window
     {
         bool icons = Shell.Settings.SidebarCollapsed;
         SidebarColumn.Width = new GridLength(icons ? SidebarIcons : SidebarWidth);
-        foreach (var row in new[] { NavHome, NavMods, NavMarket, NavHangar, NavGuide, NavSettings, NavAbout })
+        foreach (var row in new[] { NavHome, NavMods, NavMarket, NavGuide, NavSettings, NavAbout })
             row.ToolTip = icons ? row.Content : null;
         GameRow.ToolTip = icons ? GameText.Text : null;
         LoaderRow.ToolTip = icons ? LoaderText.Text : null;

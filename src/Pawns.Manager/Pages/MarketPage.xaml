@@ -12,46 +12,42 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Shown once there is a list to look through -->
-        <DockPanel x:Name="Tools" Grid.Row="0" Margin="0,0,0,12" Visibility="Collapsed">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Grid Width="220">
-                    <TextBox x:Name="Search" AutomationProperties.Name="Search mods" Style="{StaticResource Field}" TextChanged="OnSearch" />
-                    <TextBlock x:Name="SearchHint" Text="Search mods" Foreground="{DynamicResource FaintBrush}" IsHitTestVisible="False"
-                               VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
-                </Grid>
-                <Button Content="&#xE72C;" AutomationProperties.Name="Reload the list" Style="{StaticResource IconButton}" Height="33" Margin="4,0,0,0" Click="OnReload" ToolTip="Reload the list" />
-            </StackPanel>
-            <StackPanel Orientation="Horizontal">
-                <RadioButton x:Name="KindAll" Content="All" Style="{StaticResource FilterButton}" GroupName="Kind" IsChecked="True" Checked="OnFilter" />
-                <RadioButton x:Name="KindCode" Content="Code mods" Style="{StaticResource FilterButton}" GroupName="Kind" Checked="OnFilter" />
-                <RadioButton x:Name="KindGame" Content="Game mods" Style="{StaticResource FilterButton}" GroupName="Kind" Checked="OnFilter" />
-            </StackPanel>
+        <!-- One search for both sections -->
+        <DockPanel Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="&#xE72C;" AutomationProperties.Name="Reload the lists" Style="{StaticResource IconButton}" Height="33" Margin="4,0,0,0" Click="OnReload" ToolTip="Reload the lists" />
+            <Grid>
+                <TextBox x:Name="Search" AutomationProperties.Name="Search all mods" Style="{StaticResource Field}" TextChanged="OnSearch" MaxLength="60" />
+                <TextBlock x:Name="SearchHint" Text="Search all mods" Foreground="{DynamicResource FaintBrush}" IsHitTestVisible="False"
+                           VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+            </Grid>
         </DockPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel>
+                <TextBlock x:Name="CodeTitle" Text="Code mods" Style="{StaticResource SectionTitle}" />
+                <TextBlock x:Name="CodeText" Style="{StaticResource Body}" />
+
                 <!-- Not open yet, or it could not load -->
-                <StackPanel x:Name="Closed" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock x:Name="ClosedTitle" Text="The marketplace isn't open yet." Style="{StaticResource Reading}" />
-                    <TextBlock x:Name="ClosedText" Style="{StaticResource Reading}"
-                               Text="When it opens, code mods and game mods will show up here, every one of them free. Until then you can load a mod list from an address you trust:" />
-                    <DockPanel x:Name="OtherList" Margin="0,2,0,0" Visibility="Collapsed">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Load list" Click="OnLoadUrl" Margin="8,0,0,0" />
-                        <Grid>
-                            <TextBox x:Name="UrlBox" AutomationProperties.Name="Marketplace address" Style="{StaticResource Field}" TextChanged="OnUrlChanged" ToolTip="An https address of a marketplace mod list (JSON)" />
-                            <TextBlock x:Name="UrlHint" Text="Leave empty for the normal marketplace" Foreground="{DynamicResource FaintBrush}"
-                                       IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
-                        </Grid>
-                    </DockPanel>
-                </StackPanel>
-
-                <TextBlock x:Name="SourceText" Style="{StaticResource Body}" Margin="0,0,0,8" Visibility="Collapsed" />
+                <DockPanel x:Name="OtherList" MaxWidth="620" HorizontalAlignment="Left" Margin="0,6,0,0" Visibility="Collapsed">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Load list" Click="OnLoadUrl" Margin="8,0,0,0" />
+                    <Grid MinWidth="380">
+                        <TextBox x:Name="UrlBox" AutomationProperties.Name="Marketplace address" Style="{StaticResource Field}" TextChanged="OnUrlChanged" ToolTip="An https address of a marketplace mod list (JSON)" />
+                        <TextBlock x:Name="UrlHint" Text="Leave empty for the normal marketplace" Foreground="{DynamicResource FaintBrush}"
+                                   IsHitTestVisible="False" VerticalAlignment="Center" Margin="13,0,0,0" FontSize="13" />
+                    </Grid>
+                </DockPanel>
                 <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource ListingRow}" Focusable="False" Button.Click="OnInstall" />
+                <TextBlock x:Name="NoneText" Text="No mod in this section matches." Style="{StaticResource Body}" Margin="0,12,0,0" Visibility="Collapsed" />
 
-                <TextBlock Margin="0,20,0,0" Style="{StaticResource Body}"
-                           Text="Made a mod? Send it in, code mods and game mods both. This opens a form on GitHub, where you need a free account. Every mod is looked at before it shows up here." />
-                <Button HorizontalAlignment="Left" Margin="0,4,0,12" Style="{StaticResource GhostButton}" Content="Send in a mod" Click="OnSendIn" />
+                <local:HangarSection x:Name="Community" Margin="0,28,0,0" />
+
+                <TextBlock Margin="0,24,0,0" Text="Made a mod?" Style="{StaticResource SectionTitle}" />
+                <TextBlock Style="{StaticResource Body}"
+                           Text="Send in code mods with a form on GitHub, where you need a free account. Every one is looked at before it shows up here. Game mods you publish from the game's own mod creator." />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,12">
+                    <Button Style="{StaticResource GhostButton}" Content="Send in a code mod" Click="OnSendIn" />
+                    <Button Style="{StaticResource GhostButton}" Content="Open the hangar's website" Margin="8,0,0,0" Click="OnWebsite" />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

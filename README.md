@@ -38,10 +38,9 @@ program wouldn't. Mods with code run inside the game, outside the sandbox.
 
 - **Home**: what state the loader and your mods are in, with links to what you might want next.
 - **Mods**: every installed mod, code mods and game mods, with their state (running, needs your OK, off, failed).
-- **Mod Marketplace**: free mods you can install with one click. The list is in the
-  [pawns-marketplace](https://github.com/bananabatch/pawns-marketplace) repository.
-- **Community Hangar**: the game mods players share in the game's own hangar. Search, sort and install them without starting
-  the game.
+- **Mod Marketplace**: free mods you can install with one click, all in one place. First the code mods, from the
+  [pawns-marketplace](https://github.com/bananabatch/pawns-marketplace) repository, then the game mods players share in the
+  game's own community hangar.
 - **Modding guide**: how to write mods, readable in the window, with the guide and a ready-to-build starter project to
   save.
 - **Settings**: colour schemes, un-inject (the game goes back to normal, the loader stays so you can switch it
@@ -64,6 +63,7 @@ changed, and count again when you switch the loader off.
 
 When it opens, the manager reads the marketplace list from GitHub to see whether a newer Pawns Mod Loader is out and whether
 a mod was banned. It sends nothing about you, your game or your mods.
+The Mod Marketplace page also asks the game's hangar server for its list. What you search for there is sent to it.
 
 A mod that turns out to be harmful can be banned from the marketplace. If you have it, the manager tells you why the next time
 you open it, and from then on the loader doesn't run that mod's code. Nothing is deleted: you decide whether to uninstall it. The ban list is public, in the

@@ -40,7 +40,6 @@
                 <RadioButton x:Name="NavHome" DockPanel.Dock="Top" Content="Home" Tag="&#xE80F;" Style="{StaticResource NavButton}" IsChecked="True" Checked="OnNav" />
                 <RadioButton x:Name="NavMods" DockPanel.Dock="Top" Content="Mods" Tag="&#xEA86;" Style="{StaticResource NavButton}" Checked="OnNav" />
                 <RadioButton x:Name="NavMarket" DockPanel.Dock="Top" Content="Mod Marketplace" Tag="&#xE719;" Style="{StaticResource NavButton}" Checked="OnNav" />
-                <RadioButton x:Name="NavHangar" DockPanel.Dock="Top" Content="Community Hangar" Tag="&#xE774;" Style="{StaticResource NavButton}" Checked="OnNav" />
                 <RadioButton x:Name="NavGuide" DockPanel.Dock="Top" Content="Modding guide" Tag="&#xE82D;" Style="{StaticResource NavButton}" Checked="OnNav" />
                 <RadioButton x:Name="NavSettings" DockPanel.Dock="Top" Content="Settings" Tag="&#xE713;" Style="{StaticResource NavButton}" Checked="OnNav" />
 

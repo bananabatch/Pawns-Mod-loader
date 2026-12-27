@@ -11,36 +11,35 @@ using Pawns.Shared;
 
 namespace Pawns.Manager.Pages;
 
-/// <summary>The game's community hangar: the list comes from its server a piece at a time, already searched and sorted.</summary>
-sealed class HangarPage : Page
+/// <summary>
+/// The part of the marketplace with the game's community hangar: the list comes from its server a piece at a time, already
+/// searched and sorted.
+/// </summary>
+sealed class HangarSection
 {
-    readonly SearchEntry search = SearchEntry.New();
     readonly DropDown order = DropDown.NewFromStrings(Hangar.Orders.Select(o => o.Name).ToArray());
     readonly DropDown category = DropDown.NewFromStrings(Hangar.Categories.Select(c => c.Code == null ? "All categories" : c.Name).ToArray());
     readonly Box list = Box.New(Orientation.Vertical, 0);
     readonly Label status = Ui.Text("", "dim-label");
     readonly Adw.Spinner spinner = Adw.Spinner.New();
-    readonly Button reload, more;
+    readonly Button more;
     readonly List<Hangar.Mod> mods = new();
     readonly Dictionary<string, Gdk.Texture?> pictures = new();
     /// <summary>What is downloading and how far it is, and the bars that show it. A search makes new bars.</summary>
     readonly Dictionary<string, Arrived> downloading = new();
     readonly Dictionary<string, ProgressBar> bars = new();
     CancellationTokenSource asking = new();
+    HashSet<string> taken = new();
+    string text = "";
     string? next;
     bool loadedOnce;
 
-    public HangarPage()
+    public HangarSection()
     {
-        reload = Ui.IconButton("view-refresh-symbolic", "Reload the list", () => _ = Load(fresh: true));
         more = Ui.Button("Show more", () => _ = Load(fresh: false));
         more.Halign = Align.Center;
         more.Visible = false;
-        search.PlaceholderText = "Search the hangar";
-        search.Hexpand = true;
-        search.SearchDelay = 400;   // asks when the typing pauses
-        search.OnSearchChanged += (_, _) => Again();
-        foreach (var choice in new[] { order, category }) choice.OnNotify += (_, e) => { if (e.Pspec.GetName() == "selected") Again(); };
+        foreach (var choice in new[] { order, category }) choice.OnNotify += (_, e) => { if (e.Pspec.GetName() == "selected") Reload(); };
         order.TooltipText = "Order";
         category.TooltipText = "Category";
         spinner.SetSizeRequest(32, 32);
@@ -50,47 +49,55 @@ sealed class HangarPage : Page
         tools.ChildSpacing = tools.LineSpacing = 12;
         tools.Append(order);
         tools.Append(category);
-        tools.Append(search);
-        var share = Ui.Group("", "", Ui.LinkRow("Share your own", "Make it in the game's mod creator and publish it from there. The hangar is also on the web, together with rockets.", () => Ui.Open(Hangar.Website)));
-        Widget = Ui.Scroll(Ui.Column(18, tools,
-            Ui.Text("Free game mods that players share in the game's own community hangar. There is no code in them, so they work with the loader on or off.", "dim-label"),
-            list, status, spinner, more, share), 860);
+        var title = Ui.Text("From the community hangar", "title-4");
+        Widget = Ui.Column(12, Ui.Column(3, title, Ui.Text("Game mods that players share in the game's own hangar. There is no code in them, so they work with the loader on or off.", "dim-label")),
+            tools, list, status, spinner, more);
     }
 
-    public override Widget Widget { get; }
-    public override Widget[] HeaderButtons => new Widget[] { reload };
+    public Widget Widget { get; }
 
-    public override void Opened()
+    public void Opened()
     {
         if (!loadedOnce) _ = Load(fresh: true);
         else Fill();
         loadedOnce = true;
     }
 
-    void Again() => _ = Load(fresh: true);
+    public void Reload() => _ = Load(fresh: true);
+
+    /// <summary>Looks for something else. Called once the typing has paused.</summary>
+    public void Search(string text)
+    {
+        if (this.text == text) return;
+        this.text = text;
+        Reload();
+    }
+
+    /// <summary>The mods of the other section. A mod in the hangar that uses one of their ids is a different one, so it stays out.</summary>
+    public void LeaveOut(IEnumerable<string> ids)
+    {
+        taken = ids.ToHashSet(StringComparer.Ordinal);
+        if (mods.RemoveAll(m => taken.Contains(m.Listing.Id)) > 0) Fill();
+    }
 
     async Task Load(bool fresh)
     {
         asking.Cancel();   // an older question: its answer isn't wanted any more
         var mine = (asking = new CancellationTokenSource()).Token;
-        if (fresh)
-        {
-            mods.Clear();
-            next = null;
-            Fill();
-        }
+        if (fresh) next = null;
         more.Visible = status.Visible = false;
         spinner.Visible = true;
         try
         {
-            var batch = await Hangar.Search(Hangar.Orders[(int)order.Selected].Code, Hangar.Categories[(int)category.Selected].Code, search.GetText(), next, mine);
+            var batch = await Hangar.Search(Hangar.Orders[(int)order.Selected].Code, Hangar.Categories[(int)category.Selected].Code, text, next, mine);
             if (mine.IsCancellationRequested) return;
+            if (fresh) mods.Clear();   // only now, or the page would jump
             next = batch.Next;
-            mods.AddRange(batch.Mods.Where(m => mods.All(o => o.Listing.Id != m.Listing.Id)));
+            mods.AddRange(batch.Mods.Where(m => !taken.Contains(m.Listing.Id) && mods.All(o => o.Listing.Id != m.Listing.Id)));
             Fill();
             more.Label = "Show more";
             more.Visible = next != null;
-            Say(mods.Count == 0 ? "No mod matches." : "");
+            Say(mods.Count == 0 ? "No mod in this section matches." : "");
             spinner.Visible = false;
             await Task.WhenAll(mods.ToList().Select(m => LoadPicture(m, mine)));
             if (!mine.IsCancellationRequested) Fill();
@@ -98,6 +105,11 @@ sealed class HangarPage : Page
         catch (Exception e)
         {
             if (mine.IsCancellationRequested) return;
+            if (fresh)
+            {
+                mods.Clear();
+                Fill();
+            }
             Say(e is System.Net.Http.HttpRequestException or TaskCanceledException ? "Couldn't reach the hangar. Check your internet connection and try again." : "Couldn't load the hangar: " + e.Message);
             more.Label = "Try again";
             more.Visible = true;
