@@ -74,7 +74,9 @@ public sealed partial class PhoneLink
         IAdb adb = await source.Open(cancel);
         double sent = 0;
         // -r keeps the app's worlds and settings. Nothing here may switch off one of the phone's own checks.
-        Task<AdbAnswer> run = adb.Run(new[] { "-s", phone.Serial, "install", "-r", apk }, TimeSpan.FromMinutes(30), cancel,
+        // Without --user it would also go into every other space of the phone, such as a work profile or a secure folder. Nobody would
+        // look for it there, and as long as one copy is left, Android refuses a game with another key.
+        Task<AdbAnswer> run = adb.Run(new[] { "-s", phone.Serial, "install", "-r", "--user", "current", apk }, TimeSpan.FromMinutes(30), cancel,
             line => { if (Percent().Match(line) is { Success: true } m) sent = Math.Max(sent, int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0); },
             read => sent = Math.Max(sent, Math.Min(1, (double)read / size)));
         TimeSpan start = clock.Now, allSent = TimeSpan.Zero;

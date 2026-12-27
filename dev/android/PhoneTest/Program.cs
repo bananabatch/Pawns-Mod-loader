@@ -339,7 +339,7 @@ static partial class Program
         string apk = TestApk.Make(Path.GetFullPath(Path.Combine(Work, "my app's file.apk")), Modded, KeyA);
         FakeAdb Phone(string output, string error = "", int exit = 0, string free = "50000000") => new FakeAdb()
             .Shell("df -k", "Filesystem 1K-blocks Used Available Use% Mounted on\n/dev/block/dm-5 100000000 1 " + free + " 50% /data").Shell("pidof", "")
-            .On(a => a[2] == "install", a => new AdbAnswer(exit, output, error.Replace("{apk}", a[4])));
+            .On(a => a[2] == "install", a => new AdbAnswer(exit, output, error.Replace("{apk}", a[^1])));
 
         FakeAdb adb = Phone("Performing Streamed Install\r\nSuccess\r\n");
         long size = new FileInfo(apk).Length;
@@ -349,7 +349,7 @@ static partial class Program
             var steps = new Steps();
             await link.Install(Ready, apk, Modded, steps, default);
             Is("half sent is shown", steps.All.Any(s => s.Fraction is > 0.4 and < 0.6 && s.Detail!.Contains(" of ")));
-            Is("the file is one word", adb.Calls.Any(c => c.SequenceEqual(new[] { "-s", "SERIAL123", "install", "-r", apk })));
+            Is("the file is one word", adb.Calls.Any(c => c.SequenceEqual(new[] { "-s", "SERIAL123", "install", "-r", "--user", "current", apk })));
         });
         adb = Phone("Performing Streamed Install\nSuccess\n");
         await Try("install without numbers", adb, async link =>

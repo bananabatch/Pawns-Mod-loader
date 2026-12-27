@@ -88,6 +88,10 @@ public sealed class InstallAnswer : BroadcastReceiver
     static Problem Why(PackageInstallStatus status, string says)
     {
         string details = $"{status}: {says}";
+        if (IsOtherKey(status, says) && Maker.Installed == null)
+            return new("Android still has a modded game that was signed with another key, although you don't see it among your apps.",
+                "It can be in a second space of your phone, such as a work profile or a secure folder. Remove “Modded RF (Pawns)” there too. "
+                + "Or its data was kept when you removed it. Then open the phone's settings, look for it under Apps and uninstall it there.", details);
         if (IsOtherKey(status, says))
             return new("The modded game on your phone was signed with another key, so Android won't put this one over it.",
                 "If you made it on a PC or before you removed this app, choose “Use the key you saved” and make the game again. If the key is gone, "

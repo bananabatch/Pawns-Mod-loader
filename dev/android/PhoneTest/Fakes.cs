@@ -121,10 +121,11 @@ class FakeAdb : IAdb, IAdbSource
         if (call[0] is "devices" or "mdns" or "connect" or "pair") return;
         Must(call.Length >= 4 && call[0] == "-s" && call[1].Length > 0, "a call names its phone");
         Must(call[2] is "shell" or "install" or "pull" or "exec-out", "only these are used");
-        foreach (string word in Words) Must(!all.Contains(word), $"never '{word.Trim()}'");
+        string asked = call[2] == "install" ? all.Replace(" --user current ", " ") : all; // the only thing that is ever said about users
+        foreach (string word in Words) Must(!asked.Contains(word), $"never '{word.Trim()}'");
         // Whether the phone's storage is there at all is the only other thing that may be asked about it.
         foreach (Match path in Regex.Matches(all.Replace("|| [ -d '/sdcard/Android' ] ||", ""), "/sdcard[^' ]*")) Must(Regex.IsMatch(path.Value, $"^/sdcard/Android/media/({Regex.Escape(Modded)}|{Regex.Escape(Normal)})(/|$)"), "only the two apps' folders");
-        if (call[2] == "install") Must(call.Length == 5 && call[3] == "-r", "install with -r and nothing else");
+        if (call[2] == "install") Must(call.Length == 7 && call[3..6].SequenceEqual(new[] { "-r", "--user", "current" }), "install over the old one, only for the current user, and nothing else");
         if (call[2] == "pull") Must(call.Length == 5, "pull one thing");
         if (call[2] == "exec-out") Must(call.Length == 4 && Packing.IsMatch(call[3]), "only a folder is packed, and nothing else gets into the archive");
         if (call[2] != "shell") return;

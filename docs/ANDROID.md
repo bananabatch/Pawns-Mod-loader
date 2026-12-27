@@ -209,6 +209,9 @@ key**. If not, the old app has to go before the new one fits: export your worlds
 them up, then remove the app yourself. If the phone asks whether to keep the app's data, don't keep it. As long as the data is there, Android goes on
 asking for the old key.
 
+If you removed the app and Android still asks for the old key, it may be in a second space of the phone, such as a work profile, a
+secure folder or another user's. Remove it there too.
+
 If the app is gone already but its data was kept, open **Settings** on the phone, go to **Apps**, choose **Modded RF (Pawns)**
 and uninstall it once more. If it isn't in that list, connect the phone with a cable, press the Windows key and R on the
 PC, paste this and press Enter:
