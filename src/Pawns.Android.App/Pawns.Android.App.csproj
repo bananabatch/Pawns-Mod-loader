@@ -26,6 +26,8 @@
     <!-- The builder writes and reads its small notes with JsonSerializer, which leaving out unused code would switch off. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- .NET's own error texts instead of their internal names, so the details a player copies can be read. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
   </PropertyGroup>
 
   <ItemGroup>

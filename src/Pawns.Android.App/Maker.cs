@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 using Android.App;
@@ -28,6 +30,9 @@ enum Step
 
 sealed record Problem(string Message, string WhatToDo, string Details);
 
+/// <summary>Whether the key in this app fits the modded game that is installed. If it doesn't, Android refuses every update.</summary>
+enum KeyFit { NoGame, NoKey, Other, Fits }
+
 /// <summary>
 /// What the app is doing. It lives as long as the process and not as long as the screen, so turning the phone or leaving the
 /// app changes nothing. Everything here is used on the main thread; only the work itself runs elsewhere.
@@ -36,7 +41,8 @@ static class Maker
 {
     static readonly Handler Main = new(Looper.MainLooper!);
     static CancellationTokenSource? stop;
-    static long lastShown;
+    static long lastShown, lastLookUp;
+    static bool looking;
 
     public static Step Now { get; private set; } = Step.Looking;
     public static GameOffer? Offer { get; private set; }
@@ -76,6 +82,26 @@ static class Maker
 
     public static long StillToDownload { get; private set; }
 
+    /// <summary>The game was made before, but the app was closed since. Making it again only takes a look at the file.</summary>
+    public static bool MadeBefore { get; private set; }
+
+    public static KeyFit Key { get; private set; }
+
+    static KeyFit CompareKeys()
+    {
+        try
+        {
+            if (App.PackageManager!.GetPackageInfo(GamePackage, PackageInfoFlags.SigningCertificates)?.SigningInfo?.GetApkContentsSigners()?.FirstOrDefault()?.ToByteArray() is not { } signer) return KeyFit.NoGame;
+            if (!File.Exists(KeyFile)) return KeyFit.NoKey;
+            using X509Certificate2 key = X509CertificateLoader.LoadPkcs12(File.ReadAllBytes(KeyFile), "", X509KeyStorageFlags.EphemeralKeySet);
+            return key.RawData.AsSpan().SequenceEqual(signer) ? KeyFit.Fits : KeyFit.Other;
+        }
+        catch (PackageManager.NameNotFoundException) { return KeyFit.NoGame; }
+        catch (CryptographicException) { return KeyFit.Other; } // Build says what is wrong with the file
+    }
+
+    static string Finished => Path.Combine(Work, "out", GamePackage + ".apk");
+
     /// <summary>What downloads and the finished app take up.</summary>
     public static long Kept => Directory.Exists(Work) ? new DirectoryInfo(Work).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0;
 
@@ -90,7 +116,10 @@ static class Maker
 
     public static async void LookUp()
     {
-        if (Now is Step.Making or Step.Installing || stop != null) return;
+        if (Now is Step.Making or Step.Installing || stop != null || looking) return;
+        looking = true;
+        lastLookUp = SystemClock.ElapsedRealtime();
+        Key = CompareKeys();
         Set(Step.Looking);
         try
         {
@@ -100,14 +129,35 @@ static class Maker
                 using var builder = new AppBuilder();
                 GameOffer offer = await builder.LookUp(CancellationToken.None);
                 StillToDownload = builder.StillToDownload(offer, Options);
+                MadeBefore = StillToDownload == 0 && File.Exists(Finished);
                 return offer;
             });
-            Set(Result == null ? Step.Home : Step.Made);
+            if (Now == Step.Looking) Set(Result == null ? Step.Home : Step.Made, CutOff());
         }
         catch (Exception e)
         {
-            Set(Step.Home, Explain(e));
+            if (Now == Step.Looking) Set(Step.Home, Explain(e));
         }
+        finally
+        {
+            looking = false;
+        }
+    }
+
+    /// <summary>The page came to the front again: maybe days later, or after the modded game was removed.</summary>
+    public static void Refresh()
+    {
+        if (Now != Step.Home || looking) return;
+        if (Offer == null && Problem == null || SystemClock.ElapsedRealtime() - lastLookUp > 10 * 60 * 1000) LookUp();
+        else { Key = CompareKeys(); Changed?.Invoke(false); }
+    }
+
+    /// <summary>What to say when Android ended the app in the middle of the work, which can happen on phones with little memory.</summary>
+    static Problem? CutOff()
+    {
+        if (!Notes.GetBoolean("making", false)) return null;
+        Notes.Edit()!.Remove("making")!.Apply();
+        return new Problem("Android closed this app before the game was done.", "What was downloaded is kept, so just start again. If it happens every time, close your other apps first.", "The process ended while a build was running.");
     }
 
     /// <summary>Starts the work. The service only keeps Android from putting the app to sleep meanwhile.</summary>
@@ -116,6 +166,8 @@ static class Maker
         if (Now == Step.Making) return;
         Progress = new BuildStep("Starting", 0);
         Result = null;
+        stopping = false;
+        Notes.Edit()!.PutBoolean("making", true)!.Apply();
         Set(Step.Making);
         App.StartForegroundService(new Intent(App, typeof(WorkService)));
     }
@@ -127,6 +179,7 @@ static class Maker
         using var mine = stop = new CancellationTokenSource();
         try
         {
+            File.Delete(Finished + ".part"); // as big as the game, and in the way when space is counted
             UnpackPayload();
             using var builder = new AppBuilder();
             BuildResult made = await builder.Build(Options, new Steps(), mine.Token);
@@ -144,12 +197,22 @@ static class Maker
         finally
         {
             stop = null;
+            Notes.Edit()!.Remove("making")!.Apply();
             finished();
         }
         if (Now == Step.Home && Problem == null) LookUp(); // how much is left to download has changed
     }
 
-    public static void Cancel() => stop?.Cancel();
+    static bool stopping;
+
+    public static void Cancel()
+    {
+        if (stop == null || stopping) return;
+        stopping = true; // some steps only stop when they are through, and that can take a few seconds
+        stop.Cancel();
+        Progress = Progress with { Title = "Stopping…", Detail = null };
+        Changed?.Invoke(true);
+    }
 
     /// <summary>Progress comes from another thread and far more often than anyone can read.</summary>
     sealed class Steps : IProgress<BuildStep>
@@ -164,7 +227,7 @@ static class Maker
             lastShown = now;
             Main.Post(() =>
             {
-                if (Now != Step.Making) return;
+                if (Now != Step.Making || stopping) return;
                 Progress = step;
                 Changed?.Invoke(true);
             });
@@ -187,7 +250,7 @@ static class Maker
         }
         catch (Exception e)
         {
-            Set(Step.Made, e is IOException
+            Set(Step.Made, e is IOException or Java.IO.IOException
                 ? new Problem("The game could not be handed to Android.", "Most likely there isn't enough free space. Make about 1 GB of room and try again.", e.ToString())
                 : Explain(e));
         }
@@ -209,10 +272,13 @@ static class Maker
         }
     }
 
-    public static void InstallEnded(Problem? problem)
+    /// <param name="useless">This file can never go on this phone, so there is no point in offering it again.</param>
+    public static void InstallEnded(Problem? problem, bool useless)
     {
         if (problem != null)
         {
+            if (useless) Result = null;
+            Key = CompareKeys();
             Set(Result == null ? Step.Home : Step.Made, problem);
             return;
         }
@@ -220,13 +286,23 @@ static class Maker
         // The finished file is as big as the game and Android has its own copy now.
         if (Result is { } made) try { File.Delete(made.Apk); File.Delete(made.Apk + ".json"); } catch (IOException) { }
         Result = null;
+        WorkService.ForgetNote(App);
         Set(Step.Home);
+        LookUp();
     }
 
-    /// <summary>The player closed Android's question without an answer.</summary>
+    /// <summary>The player has answered Android's question. A no comes back at once, but after a yes Android still has work to do.</summary>
+    public static void Answered()
+    {
+        if (Now != Step.Installing) return;
+        Progress = new BuildStep("Android is working on it", 1, "This can take a few minutes. Android may ask you something more.");
+        Changed?.Invoke(false);
+    }
+
+    /// <summary>The way out when no answer ever comes.</summary>
     public static void StopWaiting()
     {
-        if (Now == Step.Installing && Progress.Fraction >= 1) Set(Step.Made);
+        if (Now == Step.Installing) Set(Step.Made);
     }
 
     public static void FreeSpace()

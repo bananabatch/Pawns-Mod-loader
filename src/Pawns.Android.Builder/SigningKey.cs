@@ -38,6 +38,9 @@ static class SigningKey
         catch (CryptographicException e)
         {
             key?.Dispose();
+            if (OperatingSystem.IsAndroid())
+                throw new PatcherException("The key your modded game is signed with can't be read.",
+                    "If you saved a copy of it, choose “Use a key you saved”. Without it, your phone won't take an update over the modded game you have now.", e);
             throw new PatcherException(
                 $"The key your modded game is signed with can't be read. It is this file: {path}",
                 "If you have a copy of that file, put it back and try again. Without it, your phone won't take an update over the modded game you have now. " +

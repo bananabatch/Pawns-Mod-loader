@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Android.App;
@@ -18,7 +19,7 @@ using Color = Android.Graphics.Color;
 namespace PhonePatcher;
 
 /// <summary>The one page of the app. It shows what <see cref="Maker"/> is doing and what the player can do next.</summary>
-[Activity(MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
+[Activity(MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTop,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.UiMode)]
 public sealed class MainActivity : Activity
 {
@@ -47,7 +48,7 @@ public sealed class MainActivity : Activity
         scroll.SetOnApplyWindowInsetsListener(new Insets(page, Dp(22)));
         Maker.Changed += Show;
         Draw();
-        if (Maker.Now == Step.Looking) Maker.LookUp();
+        if (Maker.Now == Step.Looking || Maker.Now == Step.Home && Maker.Offer == null && Maker.Problem == null) Maker.LookUp();
     }
 
     protected override void OnDestroy()
@@ -60,6 +61,7 @@ public sealed class MainActivity : Activity
     {
         base.OnResume();
         front = this;
+        Maker.Refresh();
         AskNow();
     }
 
@@ -106,23 +108,30 @@ public sealed class MainActivity : Activity
         {
             case Step.Looking:
                 Add("Looking for the newest version of the game…", 16, Soft);
+                WithoutInternet();
                 break;
             case Step.Making:
                 Working("You can turn the screen off or open another app. This goes on by itself.");
                 Button("Cancel", Maker.Cancel);
                 break;
             case Step.Installing:
-                Working(null);
+                Working(Maker.Progress.Fraction < 1 ? "Stay on this page until Android asks you." : null);
+                if (Maker.Progress.Fraction >= 1) Link("Nothing happens? Go back", Maker.StopWaiting);
                 break;
             case Step.Made:
                 Add("The modded game is ready.", 18, Text);
                 Add("It gets its own icon, “Modded RF (Pawns)”, beside the normal game. The normal game and its worlds stay as they are.", 16, Soft);
                 Add("Android asks whether you want to install it. It may also warn you, because it only knows apps from makers that are registered with Google, and this one was just made on your phone.", 16, Soft);
+                if (Maker.Installed != null) Add("Save and close the modded game first if it is open. Android closes it for the update.", 16, Soft);
                 Button("Install", TryInstall, main: true);
                 Link("About Android's block for unknown apps", () => Open(AboutBlock));
                 break;
             default:
-                if (Maker.Offer == null) Button("Try again", Maker.LookUp, main: true);
+                if (Maker.Offer == null)
+                {
+                    Button("Try again", Maker.LookUp, main: true);
+                    WithoutInternet();
+                }
                 else if (Maker.Installed is not { } version) First();
                 else if (Maker.IsNewer) Newer(version);
                 else Ready(version);
@@ -136,30 +145,44 @@ public sealed class MainActivity : Activity
         Link("Licenses", Licenses);
     }
 
+    /// <summary>What works without knowing the newest version.</summary>
+    void WithoutInternet()
+    {
+        if (Maker.Installed == null) return;
+        Button("Open the modded game", OpenGame);
+        KeyLinks();
+    }
+
     void First()
     {
         Add("Rocket Foundry with code mods, made right here on your phone. No PC needed.", 18, Text);
         Add("The normal Rocket Foundry for Android can't run code mods. This app makes a second one that can. It takes the official game, adds Pawns Mod Loader and installs it beside the normal one, which stays as it is, with its worlds.", 16, Soft);
         Needs();
-        Button("Make the modded game", TryMake, main: true);
+        Button(Maker.MadeBefore ? "Go on to installing" : "Make the modded game", TryMake, main: true);
         if (!File.Exists(Maker.KeyFile)) Link("Did you make it before, on a PC or another phone? Use a key you saved", PickKey);
         else Link("Use a key you saved", PickKey);
+        FreeUp();
     }
 
     void Newer(string version)
     {
         Add(version == Maker.Offer!.Version ? "There is a newer mod loader for your modded game." : $"Rocket Foundry {Maker.Offer.Version} is out. Your modded game is {version}.", 18, Text);
         Add("Your worlds, your mods and what you allowed stay. Some mods may need an update from their makers before they work with a new version of the game.", 16, Soft);
-        if (!File.Exists(Maker.KeyFile))
-        {
-            // Made on a PC, on another phone or before this app was removed. With a new key, Android would refuse to update it.
-            Add("Your modded game was signed with a key this app doesn't have. Take that key first, or Android won't put the new version over it.", 16, Accent);
-            Button("Use the key you saved", PickKey);
-        }
+        OtherKey();
         Needs();
-        Button("Make the new version", TryMake, main: true);
+        Button(Maker.MadeBefore ? "Go on to installing" : "Make the new version", TryMake, main: true);
         Button("Open the modded game", OpenGame);
         KeyLinks();
+        FreeUp();
+    }
+
+    /// <summary>The game was made on a PC, on another phone or before this app was removed. With this app's key, Android would refuse to update it.</summary>
+    void OtherKey()
+    {
+        if (Maker.Key is not (KeyFit.NoKey or KeyFit.Other)) return;
+        Add("Your modded game was signed with a key this app doesn't have. Take that key first, or Android won't put a new version over it. "
+            + "If the key is gone, export your worlds in the game and remove it (don't keep its data). Then you can make it anew.", 16, Accent);
+        Button("Use the key you saved", PickKey);
     }
 
     void Ready(string version)
@@ -168,8 +191,15 @@ public sealed class MainActivity : Activity
         Add("To add mods, download a mod file (it ends in .spacemod), open the modded game, tap CODE MODS and then ADD A MOD.", 16, Soft);
         Button("Open the modded game", OpenGame, main: true);
         Button("Get free mods", () => Open(Mods));
+        Add("A code mod can do anything the game can do on your phone, so only take mods from people you trust.", 14, Soft);
         Add("When a new version of the game comes out, open this app again and make the new one.", 16, Soft, top: 16);
+        OtherKey();
         KeyLinks();
+        FreeUp();
+    }
+
+    void FreeUp()
+    {
         if (Maker.Kept is > 20_000_000 and var kept) Link($"Free up {Size(kept)}", () => Ask("Delete the downloads?", "Your modded game, its worlds and your key stay. The next time, everything is downloaded again.", "Delete", Maker.FreeSpace));
     }
 
@@ -188,8 +218,9 @@ public sealed class MainActivity : Activity
     {
         if (!File.Exists(Maker.KeyFile)) return;
         Add("Your key", 16, Text, top: 18);
-        Add("The modded game is signed with a key that was made on this phone. Without it the game can't be updated. Save a copy somewhere safe, and don't give it to anyone.", 15, Soft);
-        Link("Save a copy of my key", () => StartActivityForResult(new Intent(Intent.ActionCreateDocument).AddCategory(Intent.CategoryOpenable)!.SetType("application/x-pkcs12")!.PutExtra(Intent.ExtraTitle, "Pawns phone key.pfx"), SaveKey));
+        Add("Only this app has the key your modded game is signed with. If you remove Pawns Patcher or clear its storage, the key is gone and the game can't be updated any more. Save a copy first, and don't give it to anyone.", 15, Soft);
+        Link("Save a copy of my key", () => AskAndroid(new Intent(Intent.ActionCreateDocument).AddCategory(Intent.CategoryOpenable)!.SetType("application/x-pkcs12")!.PutExtra(Intent.ExtraTitle, "Pawns phone key.pfx"), SaveKey));
+        if (KeyBefore is { } before) Link("Go back to the key from before", () => Ask("Go back to the key from before?", "The key you use now is kept, so you can change back again.", "Go back", () => Swap(before)));
         Link("Use a key you saved", PickKey);
     }
 
@@ -236,7 +267,7 @@ public sealed class MainActivity : Activity
             return;
         }
         Ask("Allow this app to install the game?", "Android asks for this once. On the next page, switch on “Allow from this source” for Pawns Patcher and come back. You can switch it off again afterwards.", "Go there",
-            () => StartActivityForResult(new Intent(Settings.ActionManageUnknownAppSources, Android.Net.Uri.Parse("package:" + PackageName)), AllowInstalls));
+            () => AskAndroid(new Intent(Settings.ActionManageUnknownAppSources, Android.Net.Uri.Parse("package:" + PackageName)), AllowInstalls));
     }
 
     void OpenGame()
@@ -244,13 +275,18 @@ public sealed class MainActivity : Activity
         if (Maker.OpenGame is { } game) StartActivity(game);
     }
 
-    void PickKey() => StartActivityForResult(new Intent(Intent.ActionOpenDocument).AddCategory(Intent.CategoryOpenable)!.SetType("*/*"), OpenKey);
+    void PickKey() => AskAndroid(new Intent(Intent.ActionOpenDocument).AddCategory(Intent.CategoryOpenable)!.SetType("*/*"), OpenKey);
 
     protected override void OnActivityResult(int request, Result result, Intent? data)
     {
         base.OnActivityResult(request, result, data);
-        if (request == AllowInstalls && PackageManager!.CanRequestPackageInstalls()) Maker.Install();
-        if (request == Answer) page.PostDelayed(Maker.StopWaiting, 1500); // the answer itself comes to InstallAnswer, usually before this
+        if (request == AllowInstalls)
+        {
+            if (PackageManager!.CanRequestPackageInstalls()) Maker.Install();
+            else Maker.Say(new Problem("Android doesn't let this app install the game yet.",
+                "Tap Install to go to that page again. If the switch there is grey, your phone blocks apps from outside the Play Store. On Samsung phones that is Auto Blocker, on a child's phone it is the parents' choice. Whether to change that is up to you.", "CanRequestPackageInstalls is false"));
+        }
+        if (request == Answer) Maker.Answered(); // the answer itself comes to InstallAnswer
         if (result != Result.Ok || data?.Data is not { } file) return;
         try
         {
@@ -265,7 +301,7 @@ public sealed class MainActivity : Activity
                 using Stream from = ContentResolver!.OpenInputStream(file)!;
                 TakeKey(from);
                 Maker.Say(null);
-                Toast.MakeText(this, "The next game is made with this key", ToastLength.Long)!.Show();
+                Toast.MakeText(this, "From now on this key is used", ToastLength.Long)!.Show();
                 Maker.LookUp();
             }
         }
@@ -291,10 +327,35 @@ public sealed class MainActivity : Activity
             if (rsa.KeySize < 2048) throw new CryptographicException("the key is too short");
 
         Directory.CreateDirectory(Path.GetDirectoryName(Maker.KeyFile)!);
-        // The key from before is kept beside it: it may still be needed for the game that is installed now.
-        if (File.Exists(Maker.KeyFile)) File.Move(Maker.KeyFile, Path.ChangeExtension(Maker.KeyFile, $".before-{DateTime.UtcNow:yyyyMMdd-HHmmss}.pfx"));
-        File.WriteAllBytes(Maker.KeyFile + ".part", data.ToArray());
-        File.Move(Maker.KeyFile + ".part", Maker.KeyFile);
+        string part = Maker.KeyFile + ".part";
+        using (FileStream to = File.Create(part))
+        {
+            data.WriteTo(to);
+            to.Flush(flushToDisk: true);
+        }
+        KeepKey();
+        File.Move(part, Maker.KeyFile, overwrite: true); // so there is always a key
+    }
+
+    // The key from before is kept: it may still be needed for the game that is installed now.
+    const string Before = "phone-key.before-";
+
+    static void KeepKey()
+    {
+        if (File.Exists(Maker.KeyFile)) File.Copy(Maker.KeyFile, Path.Combine(Path.GetDirectoryName(Maker.KeyFile)!, $"{Before}{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}.pfx"));
+    }
+
+    static string? KeyBefore => Directory.Exists(Path.GetDirectoryName(Maker.KeyFile)) ? Directory.GetFiles(Path.GetDirectoryName(Maker.KeyFile)!, Before + "*").OrderBy(f => f, StringComparer.Ordinal).LastOrDefault() : null;
+
+    void Swap(string before)
+    {
+        try
+        {
+            KeepKey();
+            File.Move(before, Maker.KeyFile, overwrite: true);
+            Maker.LookUp();
+        }
+        catch (IOException e) { Maker.Say(Maker.Explain(e)); }
     }
 
     void Licenses()
@@ -305,6 +366,13 @@ public sealed class MainActivity : Activity
         var scroll = new ScrollView(this);
         scroll.AddView(text);
         new AlertDialog.Builder(this).SetTitle("Licenses")!.SetView(scroll)!.SetPositiveButton("Close", (_, _) => { })!.Show();
+    }
+
+    /// <summary>Opens a page of Android that gives an answer. Not every phone has all of them.</summary>
+    void AskAndroid(Intent page, int request)
+    {
+        try { StartActivityForResult(page, request); }
+        catch (ActivityNotFoundException e) { Maker.Say(new Problem("This needs a page of Android that your phone doesn't have.", "The patcher for Windows works without it.", e.ToString())); }
     }
 
     void Open(string address)

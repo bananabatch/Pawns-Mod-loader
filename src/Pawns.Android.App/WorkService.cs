@@ -48,6 +48,18 @@ public sealed class WorkService : Service
 
     NotificationManager Manager => (NotificationManager)GetSystemService(NotificationService)!;
 
+    /// <summary>Takes back "ready to install" once it is installed.</summary>
+    public static void ForgetNote(Context context) => ((NotificationManager)context.GetSystemService(NotificationService)!).Cancel(Id + 1);
+
+    /// <summary>Android 15 allows this kind of work for six hours a day and ends the app if it doesn't stop then.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("android35.0")]
+    public override void OnTimeout(int startId, ForegroundService type)
+    {
+        Maker.Cancel(); // what was downloaded is kept
+        StopForeground(StopForegroundFlags.Remove);
+        StopSelf();
+    }
+
     void Show(bool onlyProgress)
     {
         if (Maker.Now == Step.Making) Manager.Notify(Id, Note());
@@ -55,7 +67,7 @@ public sealed class WorkService : Service
 
     Notification.Builder Base => new Notification.Builder(this, Channel)
         .SetSmallIcon(Resource.Drawable.pawn)!
-        .SetContentIntent(PendingIntent.GetActivity(this, 0, new Intent(this, typeof(MainActivity)), PendingIntentFlags.Immutable))!;
+        .SetContentIntent(PendingIntent.GetActivity(this, 0, PackageManager!.GetLaunchIntentForPackage(PackageName!)!, PendingIntentFlags.Immutable))!;
 
     Notification Note() => Base.SetContentTitle(Maker.Progress.Title)!.SetContentText(Maker.Progress.Detail ?? "")!
         .SetProgress(1000, (int)(Maker.Progress.Fraction * 1000), false)!.SetOngoing(true)!.SetOnlyAlertOnce(true)!.Build()!;

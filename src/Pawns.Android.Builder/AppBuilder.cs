@@ -165,7 +165,7 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
         }
         catch (IOException e)
         {
-            throw new PatcherException("The modded game is already being built.", "Wait until the other window is done.", e);
+            throw new PatcherException("The modded game is already being built.", OperatingSystem.IsAndroid() ? "Wait a minute, then try again." : "Wait until the other window is done.", e);
         }
     }
 
@@ -394,7 +394,7 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
     }
 
     static PatcherException NoSpace(string detail, Exception? inner = null) =>
-        new($"There isn't enough free space on the drive: {detail}.", "Make some room and try again. What has been downloaded so far is kept.", inner);
+        new($"There isn't enough free space: {detail}.", "Make some room and try again. What has been downloaded so far is kept.", inner);
 
     /// <summary>Turns whatever goes wrong into something a player can be told.</summary>
     static async Task<T> Explain<T>(Func<Task<T>> work)
@@ -405,11 +405,11 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
         }
         catch (Exception e) when (e is not (PatcherException or OperationCanceledException))
         {
-            const int diskFull = unchecked((int)0x80070070), handleDiskFull = unchecked((int)0x80070027);
+            const int diskFull = unchecked((int)0x80070070), handleDiskFull = unchecked((int)0x80070027), diskFullOnAPhone = 28;
             throw e switch
             {
-                IOException { HResult: diskFull or handleDiskFull } => NoSpace("it is full", e),
-                IOException or UnauthorizedAccessException => new PatcherException($"A file couldn't be read or written: {e.Message}", "Close other programs that may be using it, such as a virus scan or a backup, and try again.", e),
+                IOException { HResult: diskFull or handleDiskFull or diskFullOnAPhone } => NoSpace("it is full", e),
+                IOException or UnauthorizedAccessException => new PatcherException($"A file couldn't be read or written: {e.Message}", OperatingSystem.IsAndroid() ? "Try once more. If it happens again, restart the phone." : "Close other programs that may be using it, such as a virus scan or a backup, and try again.", e),
                 HttpRequestException => new PatcherException("The connection to the download site doesn't work right now.", "Check your internet connection and try again.", e),
                 _ => new PatcherException($"The patcher ran into something it can't handle: {e.Message}", "Try once more. If it happens again, look for a newer version of the patcher, or send the details to the people who make it.", e),
             };
@@ -434,7 +434,7 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
         {
             string path = Path.Combine(folder, name);
             if (File.Exists(path)) return File.ReadAllBytes(path);
-            throw new PatcherException($"One of the patcher's own files is missing: {name}", "Download the patcher again and unpack all of it. If a virus scanner took the file away, tell it to leave the patcher alone.");
+            throw new PatcherException($"One of the patcher's own files is missing: {name}", OperatingSystem.IsAndroid() ? "Download the patcher again and install it over this one." : "Download the patcher again and unpack all of it. A virus scanner may have taken the file away.");
         }
     }
 }
