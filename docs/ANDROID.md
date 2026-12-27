@@ -5,7 +5,8 @@ keep a copy of worlds you care about.
 
 - [What it is](#what-it-is)
 - [What you need](#what-you-need)
-- [Step by step](#step-by-step)
+- [On the phone, without a PC](#on-the-phone-without-a-pc)
+- [With a Windows PC](#with-a-windows-pc)
 - [Adding mods](#adding-mods)
 - [Updating](#updating)
 - [Your worlds](#your-worlds)
@@ -16,13 +17,18 @@ keep a copy of worlds you care about.
 
 ## What it is
 
-The Rocket Foundry you get for Android can't run code mods. The patcher, a small Windows program, makes a second copy that
-can. It takes the official Android game and parts of the official PC game, adds Pawns Mod Loader, and puts the result on
-your phone as an app of its own, called **Modded RF (Pawns)**. Its icon is an orange chess pawn on a dark tile. The normal
-game stays on your phone as it is, with its own worlds.
+The Rocket Foundry you get for Android can't run code mods. The patcher makes a second copy that can. It takes the official
+Android game and parts of the official PC game, adds Pawns Mod Loader, and puts the result on your phone as an app of its
+own, called **Modded RF (Pawns)**. Its icon is an orange chess pawn on a dark tile. The normal game stays on your phone as it
+is, with its own worlds.
 
-There is no finished app to download, because the whole game is in it and that isn't ours to share. That is why your
-own PC puts it together. Please keep the finished app to yourself too.
+There are two patchers that do the same:
+
+- **Pawns Patcher**, an app for the phone itself. You don't need a PC. Its icon is a dark pawn on orange.
+- **The Windows patcher**, for people who have a PC. It can also back up your worlds and copy them over from the normal game.
+
+There is no finished modded game to download, because the whole game is in it and that isn't ours to share. That is why your
+own phone or PC puts it together. Please keep the finished one to yourself too.
 
 This is a fan project. It isn't made or supported by the developers of Rocket Foundry, so please don't send them problems
 with the modded app. The modded app doesn't send them usage statistics or crash reports either.
@@ -31,14 +37,31 @@ with the modded app. The modded app doesn't send them usage statistics or crash 
 
 - A 64-bit phone with Android 10 or newer. Nearly every phone of the last years is a 64-bit one. The patcher tells you if
   yours isn't.
-- A Windows PC. The PC version of the game doesn't have to be on it.
-- About 2 GB of free space on the PC, and about 2 GB on the phone.
-- A USB cable that can carry data, or Wi-Fi with both on the same network (Android 11 or newer).
-- Internet for the PC. The patcher says how much it will download before it starts.
+- For the way without a PC: about 2.5 GB of free space on the phone while it works. Afterwards it is less than 1 GB.
+- For the way with a PC: a Windows PC with about 2 GB of free space, about 2 GB on the phone, and a USB cable that can carry
+  data, or Wi-Fi with both on the same network (Android 11 or newer). The PC version of the game doesn't have to be on the PC.
+- Internet, best over Wi-Fi: the first time, about 500 MB are downloaded.
 
-## Step by step
+## On the phone, without a PC
 
-### Open the patcher
+1. On the phone, open the [releases page](https://github.com/bananabatch/Pawns-Mod-loader/releases) and download
+   `PawnsPatcher-….apk`. Open the file when it is done. Your browser may ask whether it may install apps: allow it for this
+   once, you can switch it off again afterwards.
+2. Open **Pawns Patcher** and tap **Make the modded game**. You can turn the screen off or use other apps meanwhile. How
+   long it takes depends mostly on your internet.
+3. Tap **Install**. The first time, Android wants you to allow Pawns Patcher to install apps. Then it asks whether you want to
+   install the game.
+4. Tap **Save a copy of my key** and put the file somewhere safe. [Updating](#updating) says why.
+
+**Android may warn you, or stop the installation.** Google only knows apps from makers that are registered with it, and the
+modded game was just made on your phone, so nobody can have registered it. Play Protect may show a warning because of that.
+Google is also starting to block such apps until you allow them once in the phone's settings, and the first time that can
+take a day: [Google's page about it](https://support.google.com/android/answer/17065026). It began in some countries in
+September 2026, and the others follow in 2027. Installing from a PC isn't affected.
+
+## With a Windows PC
+
+### Open the Windows patcher
 
 1. Download `PawnsAndroidPatcher-…-windows.zip` from the
    [releases page](https://github.com/bananabatch/Pawns-Mod-loader/releases) and unzip the whole folder anywhere.
@@ -96,25 +119,32 @@ code from people you trust. What the game finds in the code is a help, not a pro
 **When a new version of the game is out**, the main menu shows **UPDATE AVAILABLE**. The normal game's download doesn't
 update the modded app. Do this instead:
 
-1. Open the patcher on your PC. It says that a new version is out. Choose **Make the new version**.
-2. Connect the phone and choose **Back up and update**. Your worlds are copied to the PC first, then the new app goes over
-   the old one. Mods and worlds stay.
+- **On the phone:** open **Pawns Patcher**, tap **Make the new version** and then **Install**. If you have worlds you really care
+  about, export them in the game first: this way makes no backup.
+- **With a PC:** open the patcher on your PC and choose **Make the new version**. Connect the phone and choose **Back up and
+  update**. Your worlds are copied to the PC first.
+
+The new app goes over the old one. Mods and worlds stay.
 
 A mod may need an update from its maker before it works with the new version. Until you update, you can go on playing
 the old one.
 
-**When a new patcher is out**, download it, unzip it and use it instead of the old one. It finds your key and your
-downloads by itself.
+**When a new patcher is out**, install the new Pawns Patcher over the old one. On a PC, unzip the new one and use it instead of
+the old one. It finds your key and your downloads by itself.
 
 **Keep your key.** The first time, the patcher makes a key and signs the app with it. Android only accepts an update
-that is signed with the same key. Choose **Save a copy of my key** on the patcher's last page and keep the copy
-somewhere else, above all before you get a new PC or reinstall Windows. On a new PC, before you make the app, choose
-**Use the key you saved there** on the patcher's first page. Don't give the key to anyone:
-with it, somebody else could make an app that your phone takes for an update of yours.
+that is signed with the same key. Choose **Save a copy of my key** and keep the copy somewhere else, above all before you
+remove Pawns Patcher, get a new phone or PC, or reinstall Windows. There, before you make the app, choose **Use a key you
+saved** (in the Windows patcher **Use the key you saved there**, on its first page). That is also how you change from one
+patcher to the other: both take each other's keys. Don't give the key to anyone: with it, somebody else could make an app that
+your phone takes for an update of yours.
 
 ## Your worlds
 
 The modded app has its own worlds and doesn't touch those of the normal game.
+
+- **Without a PC:** in either game you can export a sandbox world to a file and import it in the other one. The way with a PC
+  can also copy all worlds at once and make backups. The rest of this part is about that.
 
 - **Taking worlds along:** save and close both games on the phone, then choose **Copy my worlds** on the patcher's last page.
   It copies your worlds and craft from the normal game into the modded one, only in that direction, and skips what is there
@@ -140,13 +170,15 @@ The modded app has its own worlds and doesn't touch those of the normal game.
 
 ## Removing it
 
-1. **Back up first.** When you remove the app, its worlds and mods can go with it. Choose **Back up my worlds** on the
-   patcher's last page. Mods aren't in a backup, so you would have to add them again.
+1. **Back up first.** When you remove the app, its worlds and mods can go with it. Export the worlds you want to keep in the
+   game, or choose **Back up my worlds** in the Windows patcher. Mods aren't in a backup, so you would have to add them again.
 2. Remove **Modded RF (Pawns)** on the phone like any other app. The normal game stays. The phone may ask whether to keep
-   the app's data. Keep it only if you want to install the app again from the same PC.
-3. Switch **USB debugging** and **Wireless debugging** off in the phone's **Developer options**, if you don't need them for
+   the app's data. Keep it only if you want to install the app again with the same key.
+3. If you used a phone without a PC, remove **Pawns Patcher** too. Your key goes with it, so save a copy first if the modded
+   game stays on your phone. The rest is only for the way with a PC.
+4. Switch **USB debugging** and **Wireless debugging** off in the phone's **Developer options**, if you don't need them for
    anything else. **Revoke USB debugging authorizations** there makes the phone forget your PC.
-4. On the PC, delete the patcher's folder. Its downloads and its log are in `%LOCALAPPDATA%\PawnsAndroidPatcher`, which you can
+5. On the PC, delete the patcher's folder. Its downloads and its log are in `%LOCALAPPDATA%\PawnsAndroidPatcher`, which you can
    delete too. If Windows says that adb.exe is still in use, restart the PC first: Google's tool stays open in the background
    until then. Your key is in `%APPDATA%\PawnsModLoaderKey`. Delete that only if the app is gone from all your phones.
 
@@ -168,9 +200,9 @@ Check that it has enough free space. On Xiaomi, Redmi and POCO phones, switch on
 options** as well.
 
 **The patcher says the app on my phone was signed with another key.**
-It was made on another PC, or the key on this one got lost. If you have a copy of the old key, choose **use the saved
-key**. If not, the old app has to go before the new one fits: let the patcher back up its worlds, then remove the app
-yourself. If the phone asks whether to keep the app's data, don't keep it. As long as the data is there, Android goes on
+It was made on another PC or phone, or the key got lost. If you have a copy of the old key, choose **use the saved
+key**. If not, the old app has to go before the new one fits: export your worlds in the game or let the Windows patcher back
+them up, then remove the app yourself. If the phone asks whether to keep the app's data, don't keep it. As long as the data is there, Android goes on
 asking for the old key.
 
 If the app is gone already but its data was kept, open **Settings** on the phone, go to **Apps**, choose **Modded RF (Pawns)**

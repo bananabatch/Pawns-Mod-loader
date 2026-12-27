@@ -37,17 +37,19 @@ static class ApkCheck
         var there = new Dictionary<string, Version>(StringComparer.OrdinalIgnoreCase);
         var needed = new List<(string By, AssemblyNameReference What)>();
         bool marked = false;
+        // Cecil would look for .NET's own files on the computer this runs on, and a phone has none. They are in the app, too.
+        using var inApp = new DllFinder(file => zip.Find(AppLayout.Dlls + file) is { } found ? zip.Read(found) : null);
         foreach (ZipItem item in zip.Items.Where(i => i.Name.StartsWith(AppLayout.Dlls, StringComparison.Ordinal) && i.Name.EndsWith(".dll", StringComparison.Ordinal)))
         {
             cancel.ThrowIfCancellationRequested();
             string file = item.Name[AppLayout.Dlls.Length..];
             byte[] dll = zip.Read(item);
-            using var m = ModuleDefinition.ReadModule(new MemoryStream(dll), new ReaderParameters { ReadingMode = ReadingMode.Deferred });
+            using var m = ModuleDefinition.ReadModule(new MemoryStream(dll), new ReaderParameters { ReadingMode = ReadingMode.Deferred, AssemblyResolver = inApp });
             if (m.Assembly.Name.Name + ".dll" != file) throw Wrong($"{file} is really {m.Assembly.Name.Name}");
             there.Add(m.Assembly.Name.Name, m.Assembly.Name.Version);
             // Some of Microsoft's own point at old parts of .NET that no phone has. That is how they come, and nothing uses them.
             if (gameDlls.Contains(file) || AppLayout.OurDlls.Contains(file)) needed.AddRange(m.AssemblyReferences.Select(r => (file, r)));
-            if (file == GameDlls.HookedDll) marked = m.Assembly.CustomAttributes.Any(a => a.ConstructorArguments.FirstOrDefault().Value is GameDlls.TestMark);
+            if (file == GameDlls.HookedDll) marked = m.Assembly.CustomAttributes.Any(a => a.AttributeType.Name == "AssemblyMetadataAttribute" && a.ConstructorArguments.FirstOrDefault().Value is GameDlls.TestMark);
             if (KeepsName(dll, m, oldPackage)) throw Wrong($"{file} still uses the normal game's folder");
         }
         if (marked != options.TestBuild) throw Wrong(marked ? "it is marked as a test build" : "it is not marked as a test build");

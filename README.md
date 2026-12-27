@@ -36,10 +36,11 @@ program wouldn't. Mods with code run inside the game, outside the sandbox.
 
 ### Android (first test version)
 
-The Android game can't run code mods. With the Android patcher, a Windows program, you make a second copy of it that can, for
-your own phone. The normal game stays as it is. You need a 64-bit phone with Android 10 or newer. Get
-`PawnsAndroidPatcher-…-windows.zip` from the [releases page](https://github.com/bananabatch/Pawns-Mod-loader/releases) and follow
-the **[Android guide](docs/ANDROID.md)**. It also says what mod makers have to know about phones.
+The Android game can't run code mods. **Pawns Patcher**, a small app for the phone, makes a second copy of it that can. You don't
+need a PC. The normal game stays as it is. You need a 64-bit phone with Android 10 or newer. Get `PawnsPatcher-….apk` from the
+[releases page](https://github.com/bananabatch/Pawns-Mod-loader/releases) and follow the **[Android guide](docs/ANDROID.md)**. There
+is also a patcher for Windows, which can back up your worlds and copy them over. The guide also says what mod makers have to
+know about phones.
 
 ### The app
 

@@ -150,6 +150,12 @@ public sealed class MainActivity : Activity
     {
         Add(version == Maker.Offer!.Version ? "There is a newer mod loader for your modded game." : $"Rocket Foundry {Maker.Offer.Version} is out. Your modded game is {version}.", 18, Text);
         Add("Your worlds, your mods and what you allowed stay. Some mods may need an update from their makers before they work with a new version of the game.", 16, Soft);
+        if (!File.Exists(Maker.KeyFile))
+        {
+            // Made on a PC, on another phone or before this app was removed. With a new key, Android would refuse to update it.
+            Add("Your modded game was signed with a key this app doesn't have. Take that key first, or Android won't put the new version over it.", 16, Accent);
+            Button("Use the key you saved", PickKey);
+        }
         Needs();
         Button("Make the new version", TryMake, main: true);
         Button("Open the modded game", OpenGame);
@@ -180,6 +186,7 @@ public sealed class MainActivity : Activity
 
     void KeyLinks()
     {
+        if (!File.Exists(Maker.KeyFile)) return;
         Add("Your key", 16, Text, top: 18);
         Add("The modded game is signed with a key that was made on this phone. Without it the game can't be updated. Save a copy somewhere safe, and don't give it to anyone.", 15, Soft);
         Link("Save a copy of my key", () => StartActivityForResult(new Intent(Intent.ActionCreateDocument).AddCategory(Intent.CategoryOpenable)!.SetType("application/x-pkcs12")!.PutExtra(Intent.ExtraTitle, "Pawns phone key.pfx"), SaveKey));
