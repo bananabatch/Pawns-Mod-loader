@@ -37,7 +37,11 @@ public static class Marketplace
     static Marketplace() => http.DefaultRequestHeaders.UserAgent.ParseAdd("PawnsModLoader/0.1");
 
     public sealed record Listing(string Id, string Name, string Author, string Version, string Description,
-        bool IsCode, string Download, string Sha256, string? IconUrl);
+        bool IsCode, string Download, string Sha256, string? IconUrl)
+    {
+        /// <summary>One line under the name, such as "Code mod by Somebody, version 1.2.0".</summary>
+        public string Byline => $"{(IsCode ? "Code mod" : "Game mod")}{(string.IsNullOrWhiteSpace(Author) ? "" : " by " + Author)}, version {Version}";
+    }
 
     public static async Task<List<Listing>> Fetch(string url)
     {
@@ -85,20 +89,30 @@ public static class Marketplace
     }
 
     /// <summary>Starts a download. Reading only its beginning and closing it leaves the rest where it is.</summary>
-    public static Task<Stream> Open(string address)
+    public static async Task<Stream> Open(string address, IProgress<Arrived>? progress = null)
     {
         RequireHttps(address);
-        return http.GetStreamAsync(address);
+        var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead);
+        try
+        {
+            response.EnsureSuccessStatusCode();
+            if (response.Content.Headers.ContentLength > MaxDownload) throw new InvalidDataException("the download is too large");
+            return new DownloadStream(response, await response.Content.ReadAsStreamAsync(), progress);
+        }
+        catch
+        {
+            response.Dispose();
+            throw;
+        }
     }
 
     /// <summary>What is left of a download.</summary>
     public static async Task<byte[]> ReadRest(Stream source)
     {
-        using var limit = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(15));   // a connection that hangs ends some time
         var rest = new MemoryStream();
         var buffer = new byte[81920];
         int read;
-        while ((read = await source.ReadAsync(buffer, limit.Token)) > 0)
+        while ((read = await source.ReadAsync(buffer)) > 0)
         {
             if (rest.Length + read > MaxDownload) throw new InvalidDataException("the download is too large");
             rest.Write(buffer, 0, read);
@@ -123,43 +137,71 @@ public static class Marketplace
     static string Beside(Uri list, string address) => Uri.TryCreate(list, address, out var uri) ? uri.AbsoluteUri : address;
 
     /// <summary>Downloads a mod into a temporary file and checks its hash. The caller installs and deletes it.</summary>
-    public static async Task<string> Download(Listing listing)
+    public static async Task<string> Download(Listing listing, IProgress<Arrived>? progress = null)
     {
-        RequireHttps(listing.Download);
-        using var response = await http.GetAsync(listing.Download, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > MaxDownload) throw new InvalidDataException("the download is too large");
-
         string temp = Path.Combine(Path.GetTempPath(), "pawns-" + Guid.NewGuid().ToString("N") + ".spacemod");
-        await using (var source = await response.Content.ReadAsStreamAsync())
-        await using (var file = File.Create(temp))
+        try
         {
-            var buffer = new byte[81920];
-            long total = 0;
-            int read;
-            while ((read = await source.ReadAsync(buffer)) > 0)
+            await using (var source = await Open(listing.Download, progress))
+            await using (var file = File.Create(temp))
             {
-                total += read;
-                if (total > MaxDownload) throw new InvalidDataException("the download is too large");
-                await file.WriteAsync(buffer.AsMemory(0, read));
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await source.ReadAsync(buffer)) > 0)
+                {
+                    if (file.Length + read > MaxDownload) throw new InvalidDataException("the download is too large");
+                    await file.WriteAsync(buffer.AsMemory(0, read));
+                }
             }
-        }
 
-        string actual;
-        await using (var check = File.OpenRead(temp))
-            actual = Convert.ToHexString(await SHA256.HashDataAsync(check)).ToLowerInvariant();
-        if (actual != listing.Sha256)
-        {
-            File.Delete(temp);
-            throw new InvalidDataException("the download does not match the marketplace's fingerprint, so it was not installed");
+            string actual;
+            await using (var check = File.OpenRead(temp))
+                actual = Convert.ToHexString(await SHA256.HashDataAsync(check)).ToLowerInvariant();
+            RequireFingerprint(listing, actual);
+            return temp;
         }
-        return temp;
+        catch (Exception e)
+        {
+            try { File.Delete(temp); } catch { }
+            throw Clearer(e);
+        }
     }
 
-    /// <summary>The file has to be the mod the list says it is, or it could replace another one.</summary>
-    public static void RequireSameMod(Listing listing, string file)
+    /// <summary>The same without a file, for a phone. Its hash is checked here, too.</summary>
+    public static async Task<byte[]> Get(Listing listing, IProgress<Arrived>? progress = null)
     {
-        var mod = ModInstaller.ReadArchive(file).TryGetValue("mod.json", out var bytes) ? JsonNode.Parse(bytes) as JsonObject : null;
+        try
+        {
+            await using var source = await Open(listing.Download, progress);
+            byte[] bytes = await ReadRest(source);
+            RequireFingerprint(listing, Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
+            return bytes;
+        }
+        catch (Exception e)
+        {
+            throw Clearer(e);
+        }
+    }
+
+    static void RequireFingerprint(Listing listing, string actual)
+    {
+        if (actual != listing.Sha256)
+            throw new InvalidDataException("the download does not match the marketplace's fingerprint, so it was not installed");
+    }
+
+    static Exception Clearer(Exception e) => e switch
+    {
+        HttpRequestException { StatusCode: { } code } => new IOException($"The server doesn't have the file right now (error {(int)code}). Try again later.", e),
+        HttpRequestException or TaskCanceledException => new IOException("The server didn't answer. Check your internet connection and try again.", e),
+        _ => e,
+    };
+
+    /// <summary>The file has to be the mod the list says it is, or it could replace another one.</summary>
+    public static void RequireSameMod(Listing listing, string file) => RequireSameMod(listing, ModInstaller.ReadArchive(file));
+
+    public static void RequireSameMod(Listing listing, IReadOnlyDictionary<string, byte[]> files)
+    {
+        var mod = files.TryGetValue("mod.json", out var bytes) ? JsonNode.Parse(bytes) as JsonObject : null;
         if (mod == null || S(mod, "id") != listing.Id || S(mod, "version") != listing.Version)
             throw new InvalidDataException("the download is not the mod the marketplace lists, so it was not installed");
     }

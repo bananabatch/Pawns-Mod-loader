@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Pawns.Loader</AssemblyName>
     <RootNamespace>Pawns.Loader</RootNamespace>
-    <Version>1.5.3</Version>
+    <Version>1.5.4</Version>
     <DefineConstants>$(DefineConstants);PAWNS_ANDROID</DefineConstants>
     <NoWarn>$(NoWarn);CS1591;IL3000</NoWarn>
     <DebugType>none</DebugType>
@@ -17,7 +17,7 @@
   <ItemGroup>
     <Compile Include="..\Pawns.Loader\**\*.cs" Exclude="..\Pawns.Loader\obj\**;..\Pawns.Loader\bin\**" Link="Loader\%(Filename)%(Extension)" />
     <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
-    <Compile Include="..\Shared.Install\ModInstaller.cs;..\Shared.Install\ModFile.cs;..\Shared.Install\CodeScan.cs;..\Shared.Install\Marketplace.cs" Link="Shared.Install\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared.Install\ModInstaller.cs;..\Shared.Install\ModFile.cs;..\Shared.Install\CodeScan.cs;..\Shared.Install\Marketplace.cs;..\Shared.Install\DownloadStream.cs" Link="Shared.Install\%(Filename)%(Extension)" />
     <Reference Include="RocketFoundry.Rendering"><HintPath>$(GameDataDir)RocketFoundry.Rendering.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="RocketFoundry.PresentationModel"><HintPath>$(GameDataDir)RocketFoundry.PresentationModel.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
