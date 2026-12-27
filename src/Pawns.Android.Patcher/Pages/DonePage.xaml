@@ -32,10 +32,9 @@
                         <StackPanel Style="{StaticResource Section}">
                             <TextBlock Text="Add mods" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
                             <TextBlock Style="{StaticResource Reading}">
-                                Get a mod file onto the phone; its name ends in .spacemod. The free mods of the marketplace are on
-                                <Hyperlink Click="OnMods">this page</Hyperlink>, which you can also open in the phone's browser:
-                                github.com/bananabatch/pawns-marketplace, in the folder mods. Then open <Run x:Name="AppName" />, tap CODE MODS on the main menu,
-                                tap ADD A MOD and pick the file. The game asks before the code of a mod runs for the first time. Only allow code from people you trust.
+                                Open <Run x:Name="AppName" /> on the phone and tap CODE MODS on the main menu. GET MODS there shows the free mods of the marketplace,
+                                the same ones as on <Hyperlink Click="OnMods">this page</Hyperlink>. With ADD A FILE you can also pick a mod file on the phone; its name ends in .spacemod.
+                                The game asks before the code of a mod runs for the first time. Only allow code from people you trust.
                             </TextBlock>
                         </StackPanel>
 

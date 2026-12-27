@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Threading.Tasks;
 using Godot;
 using Pawns.Install;
 using Pawns.Shared;
@@ -25,7 +26,7 @@ static class PhoneHandover
     const string Patcher = "content://io.github.bananabatch.pawnsmodloader.mods/";
 
     static MainMenu? menu;
-    static bool watching, looking, saidOffline;
+    static bool watching, looking, saidOffline, saidAlone;
 
     public static void MenuReady(MainMenu now)
     {
@@ -33,13 +34,14 @@ static class PhoneHandover
         if (!watching)
         {
             watching = true;
-            now.GetTree().Root.FocusEntered += Look; // coming back from the patcher while the game was still open
+            now.GetTree().Root.FocusEntered += () => Look(); // coming back from the patcher while the game was still open
         }
         Look();
     }
 
     /// <summary>Tells the patcher which mods are here, and gets the ones the player picked there. Only on the main menu, where nothing is in the way.</summary>
-    public static void Look()
+    /// <param name="tried">Mods that just had their try, so that one that can't be had isn't asked for over and over.</param>
+    static void Look(IEnumerable<string>? tried = null)
     {
         if (looking || PhoneMods.Busy || menu == null || !GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
         looking = true;
@@ -48,8 +50,8 @@ static class PhoneHandover
         {
             List<Marketplace.Listing> get = new();
             Dictionary<string, string> have = PhoneMods.Installed();
-            if (!Tell(have, Array.Empty<string>())) return get; // no Pawns Patcher here, for example because a PC made this game
-            string[] wanted = Wanted();
+            if (!await Tell(have, Array.Empty<string>())) return get; // no Pawns Patcher here, for example because a PC made this game
+            string[] wanted = (await Wanted()).Except(tried ?? Array.Empty<string>()).ToArray();
             if (wanted.Length == 0) return get;
             List<Marketplace.Listing> market;
             try { market = await Marketplace.Fetch(Marketplace.Official); }
@@ -59,14 +61,14 @@ static class PhoneHandover
                 return null; // they stay picked, and the next time the menu comes up is another chance
             }
             get.AddRange(market.Where(l => wanted.Contains(l.Id) && have.GetValueOrDefault(l.Id) != l.Version));
-            Tell(have, wanted.Except(get.Select(l => l.Id)));
+            await Tell(have, wanted.Except(get.Select(l => l.Id)));
             Log.Info($"Pawns Patcher: {wanted.Length} mod(s) picked there, {get.Count} to get");
             return get;
         }, get =>
         {
             looking = false;
             if (get is { Count: 0 } || !GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
-            if (get != null) PhoneMods.Get(PhoneMods.OpenScreen(menu), get, null, () => Ended(get));
+            if (get != null) PhoneMods.Get(PhoneMods.OpenScreen(menu), get, null, () => Ended(get.Select(l => l.Id).Concat(tried ?? Array.Empty<string>()).ToList()));
             else if (!saidOffline)
             {
                 saidOffline = true;
@@ -76,29 +78,48 @@ static class PhoneHandover
     }
 
     /// <summary>Each pick gets one try. What didn't work is said on the screen, and the player can get it there again.</summary>
-    static void Ended(List<Marketplace.Listing> tried) => InBackground(() => Tell(PhoneMods.Installed(), tried.Select(l => l.Id)), told =>
+    static void Ended(List<string> tried) => InBackground<bool>(() => Tell(PhoneMods.Installed(), tried), told =>
     {
-        if (told) Look(); // in case something was picked in the meantime
+        if (told) Look(tried); // in case something was picked in the meantime
     }, _ => { });
 
     /// <summary>After mods were added or removed inside the game.</summary>
-    public static void Changed() => InBackground(() => Tell(PhoneMods.Installed(), Array.Empty<string>()), _ => { }, _ => { });
+    public static void Changed() => InBackground<bool>(() => Tell(PhoneMods.Installed(), Array.Empty<string>()), _ => { }, _ => { });
 
-    static string[] Wanted()
+    static Task<string[]> Wanted() => OnEngineThread(() =>
     {
         using FileAccess? file = FileAccess.Open(Patcher + "wanted", FileAccess.ModeFlags.Read);
+        if (file == null) Log.Warn("Pawns Patcher: what was picked there could not be read: " + FileAccess.GetOpenError());
         if (file == null || file.GetLength() is 0 or > 100_000) return Array.Empty<string>();
         var root = JsonNode.Parse(Encoding.UTF8.GetString(file.GetBuffer((long)file.GetLength()))) as JsonObject;
         return (root?["mods"] as JsonArray ?? new JsonArray()).OfType<JsonValue>().Select(v => v.TryGetValue(out string? id) ? id : "").Where(id => id.Length > 0).Distinct().ToArray();
-    }
+    });
 
     /// <returns>False when there is no Pawns Patcher that listens.</returns>
-    static bool Tell(IReadOnlyDictionary<string, string> have, IEnumerable<string> done)
+    static Task<bool> Tell(IReadOnlyDictionary<string, string> have, IEnumerable<string> done) => OnEngineThread(() =>
     {
         var mods = new JsonObject();
         foreach (var (id, version) in have) mods[id] = version;
         var text = new JsonObject { ["mods"] = mods, ["done"] = new JsonArray(done.Select(id => (JsonNode)id).ToArray()) };
         using FileAccess? file = FileAccess.Open(Patcher + "have", FileAccess.ModeFlags.Write);
+        if (file == null && !saidAlone)
+        {
+            saidAlone = true;
+            Log.Info("No Pawns Patcher on this phone to talk to: " + FileAccess.GetOpenError());
+        }
         return file != null && file.StoreBuffer(Encoding.UTF8.GetBytes(text.ToJsonString()));
+    });
+
+    /// <summary>Opening another app's file is a call into Android, and only the engine's own threads are sure to be set up for that.</summary>
+    static async Task<T> OnEngineThread<T>(Func<T> work)
+    {
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        long task = WorkerThreadPool.AddTask(Callable.From(() =>
+        {
+            try { done.SetResult(work()); }
+            catch (Exception e) { done.SetException(e); }
+        }));
+        try { return await done.Task; }
+        finally { WorkerThreadPool.WaitForTaskCompletion(task); } // it is through by now, and this lets the engine forget it
     }
 }

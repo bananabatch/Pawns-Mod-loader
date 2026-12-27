@@ -31,7 +31,10 @@ static class Program
                     using (var builder = new AppBuilder()) await Show(builder, options);
                     return 0;
                 case ["run", var made]: return TryDlls.Run(made);
-                case ["tests", var folder, var ours, var real, var pc, var net]: return await new Tests(folder, ours, real, pc, net).Run();
+                case ["tests", var folder, var ours, var real, var pc, var net]:
+                    PretendSite.Commit = Path.GetFileName(Path.TrimEndingDirectorySeparator(pc));
+                    using (var given = new ZipFiles(real)) PretendSite.Version = new Manifest(given.Read(AppLayout.Manifest)).Version ?? "";
+                    return await new Tests(folder, ours, real, pc, net).Run();
                 default: Console.WriteLine("see the comment at the top of Program.cs"); return 2;
             }
         }

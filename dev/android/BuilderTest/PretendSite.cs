@@ -14,7 +14,9 @@ namespace BuilderTest;
 /// <summary>The download sites as a pretend connection to files on this computer, which can break in every way a real one does.</summary>
 sealed class PretendSite : HttpMessageHandler
 {
-    public const string Commit = "216cddf3ed6f32b2b4271edada92017f320d333c";
+    /// <summary>Which build of the game the files are from that the tests were given.</summary>
+    public static string Commit { get; set; } = "";
+    public static string Version { get; set; } = "";
 
     public required string Apk { get; set; }
     public required string PcZip { get; set; }
@@ -62,7 +64,7 @@ sealed class PretendSite : HttpMessageHandler
     string Latest()
     {
         string Entry(string file, string commit) => $$$"""{"fileName":"X-arm64.apk","commit":"{{{commit}}}","sha256":"{{{Sum(file)}}}","sizeBytes":{{{new FileInfo(file).Length}}}}""";
-        return $$$"""{"version":"0.8.20","platforms":{"android":{{{Entry(Apk, Commit)}}},"windows":{{{Entry(PcZip, PcCommit)}}}}}""";
+        return $$$"""{"version":"{{{Version}}}","platforms":{"android":{{{Entry(Apk, Commit)}}},"windows":{{{Entry(PcZip, PcCommit)}}}}}""";
     }
 
     static readonly Dictionary<string, string> sums = new();
