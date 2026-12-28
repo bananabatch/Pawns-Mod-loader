@@ -51,7 +51,6 @@ sealed class GameDlls
         {
             AddHook(m);
             AddMark(m, VersionMark, version);
-            FillWhenUsed(m, "RocketFoundry.Mods.Catalogs");
             if (testBuild) AddMark(m, TestMark, "1");
             hooked = true;
         }
@@ -167,16 +166,6 @@ sealed class GameDlls
     /// It does: try { Assembly.Load("Pawns.Android").GetType("Pawns.Android.Boot").GetMethod("Start").Invoke(null, null); }
     /// catch (Exception e) { Console.WriteLine(e); }
     /// </summary>
-    /// <summary>
-    /// Makes a class set itself up when it is first used, as it happens on a PC. The .NET for phones does it as soon as code that
-    /// uses the class is compiled, and a mod's patch is compiled while the mods load. The game's own parts aren't there yet then,
-    /// so its catalogs would fail, and a class that failed once stays broken: the main menu never came up.
-    /// </summary>
-    static void FillWhenUsed(ModuleDefinition m, string name)
-    {
-        if (m.GetType(name) is { } type) type.IsBeforeFieldInit = false;
-    }
-
     static void AddHook(ModuleDefinition m)
     {
         TypeDefinition type = m.GetType("<Module>");

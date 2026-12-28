@@ -27,6 +27,7 @@ static class GamePatches
         Patch(harmony, AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Engine.DesktopRenderer"), "SwitchToOpenGL"), postfix: nameof(CleanQuitPostfix));
         Patch(harmony, AccessTools.Method(typeof(SavegameStore), nameof(SavegameStore.LoadProgramLaunch)), postfix: nameof(LoadLaunchPostfix));
 #if PAWNS_ANDROID
+        if (AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Core.Career.CareerCatalog"), "Validate") is { } check) Patch(harmony, check, prefix: nameof(CareerCheckPrefix));
         try { PhoneMods.Apply(harmony); }
         catch (Exception e) { Log.Error("Could not patch the main menu page: " + e); }
         Patch(harmony, AccessTools.Method(typeof(MainMenu), "ShowUpdateDialog"), prefix: nameof(UpdateDialogPrefix));
@@ -68,6 +69,14 @@ static class GamePatches
     static void CleanQuitPostfix() => StartGuard.Finished();
 
 #if PAWNS_ANDROID
+    /// <summary>
+    /// The .NET for phones sets a class up as soon as a mod patches one of its methods, and not when it is first used as on a PC.
+    /// For the game's catalogs that is before its parts are loaded. They look whether every reward of the career is a part, and a
+    /// class that failed once stays broken: the main menu never came up. So nobody looks until the parts are there. The game makes
+    /// this list again then, and it is looked at like always.
+    /// </summary>
+    static bool CareerCheckPrefix() => PartCatalog.Generation > 0;
+
     static bool menuReached;
 
     /// <summary>Once the main menu is there, leaving the game counts as a good start: Android may end it any time after that.</summary>
