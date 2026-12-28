@@ -44,8 +44,9 @@ public sealed partial class MainActivity : Activity
         scroll = new ScrollView(this) { FillViewport = true };
         scroll.AddView(page);
         SetContentView(scroll);
-        // Android 15 draws apps behind its bars, so the page keeps clear of them itself.
-        scroll.SetOnApplyWindowInsetsListener(new Insets(page, Dp(22)));
+        page.SetPadding(Dp(22), Dp(22), Dp(22), Dp(22));
+        // Android 15 draws apps behind its bars, so this keeps clear of them itself. What scrolls away ends below the clock and not under it.
+        scroll.SetOnApplyWindowInsetsListener(new Insets(scroll));
         Maker.Changed += Show;
         Draw();
         if (Maker.Now == Step.Looking || Maker.Now == Step.Home && Maker.Offer == null && Maker.Problem == null) Maker.LookUp();
@@ -441,14 +442,13 @@ public sealed partial class MainActivity : Activity
 
     sealed class Insets : Java.Lang.Object, View.IOnApplyWindowInsetsListener
     {
-        readonly View page;
-        readonly int edge;
-        public Insets(View page, int edge) => (this.page, this.edge) = (page, edge);
+        readonly View all;
+        public Insets(View all) => this.all = all;
 
         public WindowInsets OnApplyWindowInsets(View? view, WindowInsets? insets)
         {
 #pragma warning disable CA1422, CA1416 // the newer calls need Android 11, and these still say the same
-            page.SetPadding(edge + insets!.SystemWindowInsetLeft, edge + insets.SystemWindowInsetTop, edge + insets.SystemWindowInsetRight, edge + insets.SystemWindowInsetBottom);
+            all.SetPadding(insets!.SystemWindowInsetLeft, insets.SystemWindowInsetTop, insets.SystemWindowInsetRight, insets.SystemWindowInsetBottom);
 #pragma warning restore CA1422, CA1416
             return insets;
         }
