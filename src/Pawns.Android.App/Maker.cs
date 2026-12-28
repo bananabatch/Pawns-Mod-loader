@@ -2,7 +2,6 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
@@ -75,10 +74,11 @@ static class Maker
     public static Intent? OpenGame => App.PackageManager!.GetLaunchIntentForPackage(GamePackage);
 
     static ISharedPreferences Notes => App.GetSharedPreferences("notes", FileCreationMode.Private)!;
-    static string LoaderHere => AssemblyName.GetAssemblyName(Path.Combine(Payload, "Pawns.Loader.dll")).Version?.ToString(3) ?? "";
+    static string madeHere = ""; // what a game would be made by now
 
-    /// <summary>Whether the installed game is older than what could be made now: the game itself, or our loader in it.</summary>
-    public static bool IsNewer => Installed is { } version && Offer != null && (version != Offer.Version || Notes.GetString("loader", null) is { } loader && loader != LoaderHere);
+    /// <summary>Whether the installed game is older than what could be made now: the game itself, or what this patcher does to it. A game from a PC says nothing about the second.</summary>
+    public static bool IsNewer => Installed is { } version && Offer != null && (version != Offer.Version
+        || (Notes.GetString("made by", null) ?? Notes.GetString("loader", null)) is { } before && before != madeHere);
 
     public static long StillToDownload { get; private set; }
 
@@ -126,6 +126,7 @@ static class Maker
             Offer = await Task.Run(async () =>
             {
                 UnpackPayload();
+                madeHere = AppBuilder.MadeBy(Options);
                 using var builder = new AppBuilder();
                 GameOffer offer = await builder.LookUp(CancellationToken.None);
                 StillToDownload = builder.StillToDownload(offer, Options);
@@ -283,7 +284,7 @@ static class Maker
             Set(Result == null ? Step.Home : Step.Made, problem);
             return;
         }
-        Notes.Edit()!.PutString("loader", LoaderHere)!.Apply();
+        Notes.Edit()!.PutString("made by", madeHere)!.Apply();
         // The finished file is as big as the game and Android has its own copy now.
         if (Result is { } made) try { File.Delete(made.Apk); File.Delete(made.Apk + ".json"); } catch (IOException) { }
         Result = null;

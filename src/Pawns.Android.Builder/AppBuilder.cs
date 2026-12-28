@@ -170,6 +170,9 @@ public sealed class AppBuilder : IAppBuilder, IDisposable
     }
 
     /// <summary>The same id means the same app would come out. The builder's own code counts too, so a newer patcher builds anew.</summary>
+    /// <summary>Tells apart what different versions of the patcher make out of the same game: another loader, or other changes to the game.</summary>
+    public static string MadeBy(BuildOptions options) => System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(typeof(AppBuilder).Module.ModuleVersionId + "\n" + OurFiles.Read(options.Payload).Checksum)))[..16];
+
     static string Id(GameOffer offer, BuildOptions o, OurFiles ours, string certificate)
     {
         string all = string.Join('\n', offer.ApkSha256, offer.Commit, offer.Version, o.Package, o.Label, o.TestBuild, certificate, typeof(AppBuilder).Module.ModuleVersionId, ours.Checksum);

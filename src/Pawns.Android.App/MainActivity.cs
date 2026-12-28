@@ -176,7 +176,7 @@ public sealed partial class MainActivity : Activity
 
     void Newer(string version)
     {
-        Add(version == Maker.Offer!.Version ? "There is a newer mod loader for your modded game." : $"Rocket Foundry {Maker.Offer.Version} is out. Your modded game is {version}.", 18, Text);
+        Add(version == Maker.Offer!.Version ? "There is an improved version of your modded game." : $"Rocket Foundry {Maker.Offer.Version} is out. Your modded game is {version}.", 18, Text);
         Add("Your worlds, your mods and what you allowed stay. Some mods may need an update from their makers before they work with a new version of the game.", 16, Soft);
         OtherKey();
         Needs();
