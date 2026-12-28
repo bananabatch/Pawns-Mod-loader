@@ -179,7 +179,8 @@ static class Maker
         using var mine = stop = new CancellationTokenSource();
         try
         {
-            File.Delete(Finished + ".part"); // as big as the game, and in the way when space is counted
+            // As big as the game, and in the way when space is counted. The first time, not even its folder is there.
+            if (File.Exists(Finished + ".part")) File.Delete(Finished + ".part");
             UnpackPayload();
             using var builder = new AppBuilder();
             BuildResult made = await builder.Build(Options, new Steps(), mine.Token);
