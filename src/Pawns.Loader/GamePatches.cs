@@ -221,7 +221,7 @@ static class GamePatches
             if (StartGuard.SafeMode)
             {
                 string? name = ModHost.Entries.FirstOrDefault(e => e.Package.Id == StartGuard.Blamed)?.Package.Name ?? StartGuard.Blamed;
-                text = $"Pawns Mod Loader {Entry.Version}  ·  Safe mode: the last start crashed{(name == null ? "" : $" while {name} was loading")}, so code mods are off this time";
+                text = $"Pawns Mod Loader {Entry.Version}  ·  Safe mode: the last two starts crashed{(name == null ? "" : $" while {name} was loading")}, so code mods are off this time";
             }
             if (waiting > 0) text += $"  ·  {waiting} waiting for approval";
             if (failed > 0) text += $"  ·  {failed} failed (see the manager)";
@@ -242,5 +242,7 @@ static class GamePatches
         }
         try { SafeModeNotice.Show(__instance); }
         catch (Exception e) { Log.Warn("Could not show the safe mode popup: " + e.Message); }
+        try { WaitingNotice.Show(__instance); }
+        catch (Exception e) { Log.Warn("Could not show the popup about mods that wait: " + e.Message); }
     }
 }

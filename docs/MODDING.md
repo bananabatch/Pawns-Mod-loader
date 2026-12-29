@@ -650,7 +650,7 @@ The loader has these built in, so pick other names for yours:
 
 ### When your mod crashes the game
 
-If the game crashes before the main menu is up, the next start runs in **safe mode**: every code mod is left out, so
+If the game crashes before the main menu is up twice in a row, the next start runs in **safe mode**: every code mod is left out, so
 nobody gets locked out of the game. The main menu and the manager name the mod that was loading. The start after that
 runs the mods again. `loader.log.previous` holds the log of the start that crashed.
 
@@ -688,7 +688,7 @@ that it's for single player.
 | The mod installs but nothing happens | Check `loader.log`. "Code not approved yet" means you still have to allow the code in the manager. "No class implements IPawnsMod" means the entry class is missing or isn't `public` |
 | "Already installed with different content" | Raise `version` in `mod.json`, or uninstall the old one first |
 | "mod.json is missing" | The zip has an extra folder around its files. `mod.json` has to be at the top |
-| No code mods run and the main menu says "Your mods are off" | The start before crashed or was closed by force. Fix or switch off the mod it names, then choose "Restart with mods" |
+| No code mods run and the main menu says "Your mods are off" | The two starts before crashed or were closed by force. Fix or switch off the mod it names, then choose "Restart with mods" |
 | The game crashes while starting | `OnLoad` is probably using Godot. Move that to `OnGameReady` or into a patch |
 | `MissingMethodException` or `MissingFieldException` | The mod was built for another game version. Build it again and fix what changed |
 | `InvalidCastException` between two types with the same name | A copy of a game DLL is in your mod. Remove it, and keep `Private="false"` on the references |

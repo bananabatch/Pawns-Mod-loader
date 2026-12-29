@@ -38,8 +38,8 @@ static class SafeModeNotice
         if (!GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
         UiModal modal = UiModal.Open(menu, "YOUR MODS ARE OFF", 480f);
         Add(modal, blamed == null
-            ? "Last time the game crashed or was closed by force while it was starting. To be safe, it started without code mods this time."
-            : $"Last time the game crashed or was closed by force while {blamed} was loading. To be safe, it started without code mods this time.", 13, AppTheme.TextPrimary);
+            ? "The last two times the game crashed or was closed by force while it was starting. To be safe, it started without code mods this time."
+            : $"The last two times the game crashed or was closed by force while it was starting, the last time while {blamed} was loading. To be safe, it started without code mods this time.", 13, AppTheme.TextPrimary);
         Add(modal, "Off right now: " + string.Join(", ", left.Take(6)) + (left.Count > 6 ? $" and {left.Count - 6} more" : "") + ".", 13, AppTheme.TextPrimary);
         Add(modal, "Their parts still show up, but they won't do anything, and craft a mod holds in place can fall. Restart before you open a world that uses them."
             + (blamed == null ? "" : $" If it crashes again, switch {blamed} off in Pawns Mod Loader."), 12, AppTheme.TextSecondary);

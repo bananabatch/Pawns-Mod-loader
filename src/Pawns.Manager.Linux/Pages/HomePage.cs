@@ -42,7 +42,7 @@ sealed class HomePage : Page
     {
         (loaderRow.Title, loaderRow.Subtitle, loaderButton.Label, loaderAction) = Shell.Loader switch
         {
-            LoaderState.On when Shell.Game!.CrashedWhileStarting => ("The game crashed while starting last time", "The next start leaves code mods out.", "See more", () => Shell.Window?.ShowMods()),
+            LoaderState.On when Shell.Game!.CrashedWhileStarting => ("The game crashed twice while starting", "The next start leaves code mods out.", "See more", () => Shell.Window?.ShowMods()),
             LoaderState.On => ("The loader is on", "The code mods you allow run every time the game starts.", "", (System.Action?)null),
             LoaderState.Outdated => ("A newer loader is ready", "The loader is on, but this app has a newer one.", "Update", () => Shell.SwitchLoaderOn()),
             LoaderState.Off => ("The loader is off", "The game runs without code mods.", "Switch on", () => Shell.SwitchLoaderOn()),

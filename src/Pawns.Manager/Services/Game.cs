@@ -54,7 +54,8 @@ public sealed partial class Game
     }
 
     /// <summary>The last start never reached the main menu, so the next one will be in safe mode.</summary>
-    public bool CrashedWhileStarting => File.Exists(LoaderFiles.Starting(Injector.LoaderDir)) && !IsRunning;
+    public bool CrashedWhileStarting => File.Exists(LoaderFiles.Starting(Injector.LoaderDir)) && !IsRunning
+        && LoaderFiles.ReadJson(LoaderFiles.Starting(Injector.LoaderDir))["failed"] is System.Text.Json.Nodes.JsonValue n && n.TryGetValue(out int before) && before > 0;   // once can be anything: the loader only leaves mods out after two
 
     /// <summary>The id of the mod that was loading when it crashed, if one was.</summary>
     public string? CrashedIn => LoaderFiles.ReadJson(LoaderFiles.Starting(Injector.LoaderDir))["mod"]?.GetValue<string>();

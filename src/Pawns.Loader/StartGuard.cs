@@ -10,11 +10,12 @@ namespace Pawns.Loader;
 /// <summary>
 /// Safe mode. While the game starts, a file says so (starting.json, with the mod being loaded at that moment). It goes away
 /// once the main menu has been up for a few seconds, or when the game is closed normally. If it is still there at the next
-/// start, the last start crashed: that start leaves every code mod out, so a broken mod can't lock anyone out of the game.
+/// start, the last start didn't make it. Once can be anything: somebody closed the game while it was loading, or the power went.
+/// After two in a row the next start leaves every code mod out, so a broken mod can't lock anyone out of the game.
 /// </summary>
 static class StartGuard
 {
-    /// <summary>True when this start leaves code mods out because the last one crashed.</summary>
+    /// <summary>True when this start leaves code mods out because the last two didn't make it.</summary>
     public static bool SafeMode { get; private set; }
 
     /// <summary>The id of the mod that was loading when the last start crashed, if one was.</summary>
@@ -22,6 +23,9 @@ static class StartGuard
 
     static string file = "";
     static bool watching;
+    static int failed;          // starts in a row that never got to the main menu
+
+    const int Enough = 2;
 
     public static void Begin(string loaderDir)
     {
@@ -34,9 +38,12 @@ static class StartGuard
                 Log.Info("Another copy of the game is starting right now; its start file is left alone");
                 return;
             }
-            SafeMode = true;
+            failed = Math.Max(0, left["failed"] is JsonValue n && n.TryGetValue<int>(out int before) ? before : 0) + 1;
             Blamed = left["mod"]?.GetValue<string>();
-            Log.Warn("The last start crashed" + (Blamed == null ? "" : $" while {Blamed} was loading") + ". Safe mode: code mods are left out this time.");
+            SafeMode = failed >= Enough;
+            string how = (failed == 1 ? "The last start" : $"The last {failed} starts") + " didn't get to the main menu" + (Blamed == null ? "" : $", {Blamed} was loading");
+            if (SafeMode) Log.Warn(how + ". Safe mode: code mods are left out this time.");
+            else Log.Warn(how + ". Trying again with every mod; if it happens once more, the next start is without them.");
         }
         watching = true;
         Loading(null);
@@ -47,7 +54,7 @@ static class StartGuard
     public static void Loading(string? modId)
     {
         if (!watching) return;
-        try { LoaderFiles.WriteJson(file, new JsonObject { ["processId"] = Environment.ProcessId, ["mod"] = modId }); }
+        try { LoaderFiles.WriteJson(file, new JsonObject { ["processId"] = Environment.ProcessId, ["mod"] = modId, ["failed"] = failed }); }
         catch (Exception e) { Log.Warn("Could not write starting.json: " + e.Message); }
     }
 

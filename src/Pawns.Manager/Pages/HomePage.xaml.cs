@@ -23,7 +23,7 @@ public partial class HomePage : UserControl
     {
         (LoaderSays.Text, LoaderLinkText.Text, loaderAction) = Shell.Loader switch
         {
-            LoaderState.On when Shell.Game!.CrashedWhileStarting => ("The game crashed while starting last time, so the next start leaves code mods out. ", "See more.", () => Shell.Window?.ShowMods()),
+            LoaderState.On when Shell.Game!.CrashedWhileStarting => ("The game crashed twice while starting, so the next start leaves code mods out. ", "See more.", () => Shell.Window?.ShowMods()),
             LoaderState.On => ("The loader is on, so the code mods you allow run every time the game starts.", "", (Action?)null),
             LoaderState.Outdated => ("The loader is on, but this manager has a newer one. ", "Update the loader.", () => Shell.SwitchLoaderOn()),
             LoaderState.Off => ("The loader is off, so the game runs without code mods. ", "Switch it on.", () => Shell.SwitchLoaderOn()),
