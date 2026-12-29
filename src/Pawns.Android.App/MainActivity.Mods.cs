@@ -54,7 +54,7 @@ partial class MainActivity
         loading = true;
         unreachable = false;
         Redraw();
-        try { market = await Task.Run(() => Marketplace.Fetch(Marketplace.Official)); }
+        try { market = (await Task.Run(() => Marketplace.Fetch(Marketplace.Official))).Where(m => m.IsCode).ToList(); } // the others are in the hangar
         catch (Exception e)
         {
             Android.Util.Log.Warn("PawnsPatcher", e.ToString());
@@ -87,12 +87,17 @@ partial class MainActivity
         Add("Free mods", 26, Text, bottom: 8);
         Add("Pick the ones you want. The modded game gets them on its main menu, and it asks you before it runs a mod's code.", 16, Soft);
 
+        if (Maker.Now == Step.Home && Maker.IsNewer)
+        {
+            Add("There is a better version of your modded game. Make it before you play: some mods need it.", 16, Accent);
+            Button("Make the new version", () => { GoToMods(false); TryMake(); }, main: true);
+        }
         List<string> wanted = Picks.Wanted;
         bool haveGame = Maker.Installed != null;
         if (wanted.Count > 0)
         {
             string mods = wanted.Count == 1 ? "1 mod" : $"{wanted.Count} mods";
-            if (haveGame) Button($"Open the modded game to add {mods}", OpenGame, main: true);
+            if (haveGame) Button($"Open the modded game to add {mods}", OpenGame, main: !Maker.IsNewer);
             else Add($"You picked {mods}. Make the modded game on the page before this one. It gets {(wanted.Count == 1 ? "it" : "them")} the first time you open it.", 16, Accent);
         }
 

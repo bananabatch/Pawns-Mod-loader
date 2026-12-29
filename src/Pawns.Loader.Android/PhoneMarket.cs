@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using Pawns.Install;
 using RocketFoundry.UI;
@@ -21,8 +22,8 @@ static class PhoneMarket
         {
             if (!IsOpen(modal)) return;
             Clear(modal);
-            Text(modal, "Every mod here is free. Mods with code still ask for your OK before they run. Many more mods without code are in the COMMUNITY HANGAR on the main menu.", AppTheme.TextSecondary);
-            foreach (Marketplace.Listing mod in market.List) Row(modal, mod, market.Have.GetValueOrDefault(mod.Id));
+            Text(modal, "These mods are free and have code, so each one asks for your OK before it runs. Mods without code are in the COMMUNITY HANGAR on the main menu.", AppTheme.TextSecondary);
+            foreach (Marketplace.Listing mod in market.List.Where(m => m.IsCode)) Row(modal, mod, market.Have.GetValueOrDefault(mod.Id));
         }, _ =>
         {
             if (!IsOpen(modal)) return;

@@ -101,7 +101,7 @@ and copying worlds with the patcher.
 
 ## Adding mods
 
-The marketplace is a list of free mods, the same one as on a PC. There are three ways to add mods:
+The marketplace is a list of free mods with code, the same one as on a PC. There are three ways to add mods:
 
 - **In Pawns Patcher:** tap **Free mods** and then **Get** on each one you want. You can do that while the modded game is still
   being made, too. Then open the modded game: it downloads them when you are on its main menu. Below the marketplace is the
