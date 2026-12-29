@@ -34,7 +34,7 @@
     <ProjectReference Include="..\Pawns.Android.Builder\Pawns.Android.Builder.csproj" />
     <!-- The marketplace, the same code as in the PC loader and in the game. -->
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
-    <Compile Include="..\Shared.Install\Marketplace.cs;..\Shared.Install\DownloadStream.cs;..\Shared.Install\ModInstaller.cs" LinkBase="Shared.Install" />
+    <Compile Include="..\Shared.Install\Marketplace.cs;..\Shared.Install\DownloadStream.cs;..\Shared.Install\ModInstaller.cs;..\Shared.Install\Hangar.cs" LinkBase="Shared.Install" />
     <AndroidAsset Include="$(PayloadDir)\**\*" LogicalName="payload\%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(PayloadDir)' != ''" />
     <AndroidAsset Include="..\..\LICENSE" LogicalName="LICENSE.txt" />
     <AndroidAsset Include="..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />

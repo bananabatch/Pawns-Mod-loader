@@ -205,7 +205,7 @@ static class PhoneMods
         var bans = Settings.Bans;
         InBackground(() => Install(bytes, bans, null), added =>
         {
-            var (mod, hash) = added;
+            var (mod, hash, _) = added;
             UiModal? list = Tell(modal, mod.HasCode ? "" : WithoutCode(mod), problem: false);
             if (list != null && mod.HasCode && !Settings.IsApproved(mod.Id, hash)) AskToAllow(list, mod, hash, list);
             PhoneHandover.Changed();
@@ -219,6 +219,7 @@ static class PhoneMods
     {
         var added = new List<(PawnsPackage Mod, string Hash)>();
         var problems = new List<string>();
+        var notes = new List<string>();
         Next(0);
 
         void Next(int i)
@@ -229,9 +230,10 @@ static class PhoneMods
             Say(from, $"Getting {listing.Name}{count}...");
             var bans = Settings.Bans;
             var progress = new Steps(arrived => Say(from, arrived.Part == 1 ? $"Adding {listing.Name}{count}..." : $"Getting {listing.Name}{count}: {arrived}"));
-            InBackground(async () => Install(await Marketplace.Get(listing, progress), bans, listing), mod =>
+            InBackground(async () => Install(await Marketplace.Get(listing, progress), bans, listing), it =>
             {
-                added.Add(mod);
+                added.Add((it.Mod, it.Hash));
+                if (it.LeftOut) notes.Add($"{it.Mod.Name} also has code in it. Nobody checks that in the hangar, so it was left out.");
                 each?.Invoke(listing, true);
                 Next(i + 1);
             }, problem =>
@@ -248,9 +250,10 @@ static class PhoneMods
             {
                 0 => "",
                 1 => added[0].Mod.HasCode ? $"{added[0].Mod.Name} is added. Restart the game when you have everything you want." : WithoutCode(added[0].Mod),
-                _ => $"{added.Count} mods are added. Restart the game when you have everything you want.",
+                _ => $"{added.Count} mods are added. " + (added.Any(a => a.Mod.HasCode) ? "Restart the game when you have everything you want." : "They have no code, so you find them under MODS on the main menu."),
             };
-            if (problems.Count > 0) text = $"{text} {string.Join(' ', problems)} You can try again under GET MODS.".Trim();
+            if (notes.Count > 0) text += " " + string.Join(' ', notes);
+            if (problems.Count > 0) text = $"{text} {string.Join(' ', problems)}{(wanted.All(w => w.FromHangar) ? "" : " You can try again under GET MODS.")}".Trim();
             UiModal? shown = Tell(from, text, problems.Count > 0);
             if (shown != null) AskInTurn(shown, added.Where(a => a.Mod.HasCode && !Settings.IsApproved(a.Mod.Id, a.Hash)).ToList(), 0);
             ended();
@@ -270,10 +273,13 @@ static class PhoneMods
     }
 
     /// <param name="listing">What the marketplace says the file is, or null when the player picked it.</param>
-    static (PawnsPackage Mod, string Hash) Install(byte[] bytes, IReadOnlyDictionary<string, string> bans, Marketplace.Listing? listing)
+    /// <returns>LeftOut: it came from the hangar with code in it, and that wasn't installed.</returns>
+    static (PawnsPackage Mod, string Hash, bool LeftOut) Install(byte[] bytes, IReadOnlyDictionary<string, string> bans, Marketplace.Listing? listing)
     {
-        Dictionary<string, byte[]> files = ModFile.Read(bytes, ModsRoot);
+        bool hangar = listing is { FromHangar: true };
+        Dictionary<string, byte[]> files = hangar ? ModInstaller.ReadArchive(new MemoryStream(bytes)) : ModFile.Read(bytes, ModsRoot);
         if (listing != null) Marketplace.RequireSameMod(listing, files);
+        bool leftOut = hangar && Hangar.OnlyGameFiles(files, ModsRoot);
         if (ModInstaller.IdOf(files) is { } id && bans.TryGetValue(id, out string? reason))
             throw new InvalidOperationException(PhoneBans.Text(id, reason) + " It was not added.");
         // The fingerprint comes from the file itself, because other apps may be able to change the mods folder.
@@ -282,9 +288,9 @@ static class PhoneMods
         ModStore.InvalidateCache();
         if (mod.HasCode && mod.CodeHash() != hash)
             throw new InvalidDataException($"Something changed the code of {mod.Name} while it was being added, so don't allow it. Remove it and add it again.");
-        Log.Info($"Added {mod.Id} {mod.Version}{(mod.HasCode ? ", with code" : "")}{(listing != null ? ", from the marketplace" : "")}");
+        Log.Info($"Added {mod.Id} {mod.Version}{(mod.HasCode ? ", with code" : "")}{(hangar ? ", from the hangar" : listing != null ? ", from the marketplace" : "")}");
         changed |= mod.HasCode;
-        return (mod, hash);
+        return (mod, hash, leftOut);
     }
 
     static string WithoutCode(PawnsPackage mod) => $"{mod.Name} is added. It has no code, so you find it under MODS on the main menu.";

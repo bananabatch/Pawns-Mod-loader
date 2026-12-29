@@ -11,14 +11,14 @@ using Pawns.Shared;
 
 namespace Pawns.Manager.Pages;
 
+/// <summary>All mods in one place: the code mods of the marketplace first, then the game's community hangar.</summary>
 sealed class MarketPage : Page
 {
     readonly SearchEntry search = SearchEntry.New();
-    readonly KindFilter filter;
-    readonly Label source = Ui.Text("", "dim-label");
-    readonly Adw.WrapBox tools = Adw.WrapBox.New();
-    readonly Box list = Box.New(Orientation.Vertical, 0), failed;
-    readonly Adw.StatusPage failure = Adw.StatusPage.New();
+    readonly Label title = Ui.Text("Code mods", "title-4"), about = Ui.Text("", "dim-label");
+    readonly Box list = Box.New(Orientation.Vertical, 0);
+    readonly Widget otherList;
+    readonly HangarSection hangar = new();
     readonly Adw.EntryRow address = Adw.EntryRow.New();
     readonly Adw.Spinner spinner = Adw.Spinner.New();
     readonly Button reload;
@@ -31,27 +31,34 @@ sealed class MarketPage : Page
 
     public MarketPage()
     {
-        reload = Ui.IconButton("view-refresh-symbolic", "Reload the list", () => _ = Load(Shell.MarketplaceUrl));
-        filter = new KindFilter(Fill);
-        search.PlaceholderText = "Search mods";
+        reload = Ui.IconButton("view-refresh-symbolic", "Reload the lists", () =>
+        {
+            hangar.Reload();
+            _ = Load(Shell.MarketplaceUrl);
+        });
+        search.PlaceholderText = "Search all mods";
         search.Hexpand = true;
-        search.OnSearchChanged += (_, _) => Fill();
-        tools.ChildSpacing = tools.LineSpacing = 12;
-        tools.Append(filter.Widget);
-        tools.Append(search);
+        search.SearchDelay = 400;   // the hangar is asked when the typing pauses
+        search.OnSearchChanged += (_, _) =>
+        {
+            Fill();
+            hangar.Search(search.GetText().Trim());
+        };
 
         address.Title = "Marketplace address (empty for the normal one)";
         address.ShowApplyButton = true;
         address.SetText(Shell.Settings.MarketplaceUrl);
         address.OnApply += (_, _) => _ = Load(address.GetText().Trim() is { Length: > 0 } url ? url : Marketplace.Official);
-        failure.IconName = "network-offline-symbolic";
-        failed = Ui.Column(12, failure, Ui.Group("", "", address));
-        failed.Visible = false;
-        spinner.SetSizeRequest(48, 48);
+        otherList = Ui.Group("", "", address);
+        otherList.Visible = false;
+        spinner.SetSizeRequest(32, 32);
 
-        var sendIn = Ui.Group("", "", Ui.LinkRow("Send in a mod", "Opens a form on GitHub, where you need a free account. Every mod is looked at before it shows up here.", () => Ui.Open(Marketplace.SendIn)));
+        var made = Ui.Group("Made a mod?", "",
+            Ui.LinkRow("Send in a code mod", "Opens a form on GitHub, where you need a free account. Every one is looked at before it shows up here.", () => Ui.Open(Marketplace.SendIn)),
+            Ui.LinkRow("Share a game mod", "Publish it from the game's own mod creator. The hangar is also on the web, together with rockets.", () => Ui.Open(Hangar.Website)));
 
-        Widget = Ui.Scroll(Ui.Column(18, tools, source, spinner, failed, list, sendIn), 860);
+        hangar.Widget.MarginTop = made.MarginTop = 12;
+        Widget = Ui.Scroll(Ui.Column(18, search, Ui.Column(12, Ui.Column(3, title, about), spinner, otherList, list), hangar.Widget, made), 860);
     }
 
     public override Widget Widget { get; }
@@ -62,31 +69,36 @@ sealed class MarketPage : Page
         if (!loadedOnce) _ = Load(Shell.MarketplaceUrl);
         else Fill();
         loadedOnce = true;
+        hangar.Opened();
     }
 
     async Task Load(string url)
     {
-        tools.Visible = source.Visible = failed.Visible = list.Visible = false;
+        bool official = url == Marketplace.Official;
+        title.SetText(official ? "Code mods" : "Mods from another list");
+        about.SetText("");
+        otherList.Visible = list.Visible = false;
         spinner.Visible = true;
         try
         {
-            listings = await Marketplace.Fetch(url);
-            Shell.Settings.MarketplaceUrl = url == Marketplace.Official ? "" : url;
+            // Game mods come from the hangar. The official list still has some, for managers that can't look in there.
+            listings = (await Marketplace.Fetch(url)).Where(l => l.IsCode || !official).ToList();
+            Shell.Settings.MarketplaceUrl = official ? "" : url;
             Shell.Settings.Save();
-            source.SetText((listings.Count == 1 ? "One free mod" : $"{listings.Count} free mods")
-                + (url == Marketplace.Official ? ". " : $" from another list, {url}. ") + "Code mods still ask for your OK before they run.");
-            filter.Count(listings.Count, listings.Count(l => l.IsCode));
+            hangar.LeaveOut(listings.Where(l => l.IsCode).Select(l => l.Id));
+            about.SetText(official ? "They can do things a game mod can't, and they ask for your OK before they run."
+                : $"They come from {url}. Code mods ask for your OK before they run.");
             Fill();
-            tools.Visible = source.Visible = list.Visible = true;
+            list.Visible = true;
             _ = LoadPictures();
         }
         catch (Exception e)
         {
             listings = new();
-            bool offline = e is System.Net.Http.HttpRequestException or TaskCanceledException;
-            failure.Title = offline ? "Couldn't reach the marketplace" : "Couldn't load the marketplace";
-            failure.Description = offline ? "Check your internet connection and reload. You can also load another mod list you trust." : Ui.Plain(e.Message);
-            failed.Visible = true;
+            about.SetText(e is System.Net.Http.HttpRequestException or TaskCanceledException
+                ? "Couldn't reach the list. Check your internet connection and reload. You can also load another mod list you trust."
+                : "Couldn't load the list: " + e.Message);
+            otherList.Visible = true;
         }
         finally
         {
@@ -111,13 +123,12 @@ sealed class MarketPage : Page
         Ui.Clear(list);
         bars.Clear();
         if (listings.Count == 0) return;
-        var installed = PawnsPackage.ScanInstalled(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot)
-            .ToDictionary(p => p.Id, p => p.Version, StringComparer.Ordinal);
+        var installed = PawnsPackage.ById(Shell.Game?.ModsRoot ?? Pawns.Install.ModInstaller.DefaultModsRoot).ToDictionary(p => p.Key, p => p.Value.Version, StringComparer.Ordinal);
         string query = search.GetText().Trim();
         bool Has(string text) => text.Contains(query, StringComparison.OrdinalIgnoreCase);
-        var shown = listings.Where(l => filter.Shows(l.IsCode) && (query.Length == 0 || Has(l.Name) || Has(l.Author) || Has(l.Description))).ToList();
+        var shown = listings.Where(l => query.Length == 0 || Has(l.Name) || Has(l.Author) || Has(l.Description)).ToList();
         list.Append(shown.Count == 0
-            ? Ui.Text("No mod matches.", "dim-label")
+            ? Ui.Text("No mod in this section matches.", "dim-label")
             : Ui.Group("", "", shown.Select(l => Row(l, installed.GetValueOrDefault(l.Id))).ToArray()));
     }
 
@@ -152,7 +163,7 @@ sealed class MarketPage : Page
         return row;
     }
 
-    static void Show(ProgressBar bar, Arrived arrived)
+    internal static void Show(ProgressBar bar, Arrived arrived)
     {
         if (arrived.Part is { } part) bar.Fraction = part;
         else bar.Pulse();

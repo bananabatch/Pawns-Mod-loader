@@ -12,7 +12,7 @@ using Android.OS;
 namespace PhonePatcher;
 
 /// <summary>
-/// The mods the player picked here for the modded game, and the ones the game says it has. Android keeps the two apps apart, so
+/// The mods the player picked here for the modded game (by id, or by number for one from the hangar), and the ones the game says it has. Android keeps the two apps apart, so
 /// the game fetches and tells this over <see cref="PickProvider"/>. The other side of it, with the format, is PhoneHandover in the loader.
 /// </summary>
 static class Picks

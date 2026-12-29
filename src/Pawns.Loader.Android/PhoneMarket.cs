@@ -21,7 +21,7 @@ static class PhoneMarket
         {
             if (!IsOpen(modal)) return;
             Clear(modal);
-            Text(modal, "Every mod here is free. Mods with code still ask for your OK before they run.", AppTheme.TextSecondary);
+            Text(modal, "Every mod here is free. Mods with code still ask for your OK before they run. Many more mods without code are in the COMMUNITY HANGAR on the main menu.", AppTheme.TextSecondary);
             foreach (Marketplace.Listing mod in market.List) Row(modal, mod, market.Have.GetValueOrDefault(mod.Id));
         }, _ =>
         {

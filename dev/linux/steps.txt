@@ -3,13 +3,15 @@ wait 1
 shot 01-loader-on
 click 100 151
 wait 6
-click 527 91
-click 1107 203
+click 1107 220
 wait 4
 shot 02-install-question
 key Return
 wait 3
 shot 03-after-install
+wheel 760 500 5
+wait 6
+shot 03b-hangar
 click 100 113
 wait 1
 shot 04-mods

@@ -44,6 +44,7 @@ public static class ModInstaller
     public static Dictionary<string, byte[]> ReadArchive(Stream archive)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // on Windows these are the same file
         long total = 0;
         using var zip = new ZipArchive(archive, ZipArchiveMode.Read);
         foreach (var entry in zip.Entries)
@@ -58,7 +59,7 @@ public static class ModInstaller
             using var stream = entry.Open();
             using var memory = new MemoryStream((int)entry.Length);
             stream.CopyTo(memory);
-            if (!files.TryAdd(path, memory.ToArray())) throw new InvalidDataException($"\"{path}\" appears twice");
+            if (!names.Add(path) || !files.TryAdd(path, memory.ToArray())) throw new InvalidDataException($"\"{path}\" appears twice");
         }
         return files;
     }
@@ -97,6 +98,8 @@ public static class ModInstaller
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
                 File.WriteAllBytes(full, bytes);
             }
+            // Windows knows some files under more than one name, so another one may have been written over it.
+            if (!File.ReadAllBytes(Path.Combine(staging, "mod.json")).AsSpan().SequenceEqual(modJsonBytes)) throw new InvalidDataException("mod.json is in there twice");
             File.WriteAllText(Path.Combine(staging, "release.json"), new JsonObject { ["contentHash"] = hash }.ToJsonString());
 
             Directory.CreateDirectory(home);
@@ -134,7 +137,7 @@ public static class ModInstaller
 
     static void RequireSafeName(string name, string what)
     {
-        if (name.Length == 0 || name.Length > 64 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')) || name.StartsWith('.'))
+        if (name.Length == 0 || name.Length > 64 || name.Any(c => !(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')) || name.StartsWith('.') || name.EndsWith('.'))
             throw new InvalidDataException($"{what} \"{name}\" must use only a-z, 0-9, '.', '_' or '-'");
     }
 

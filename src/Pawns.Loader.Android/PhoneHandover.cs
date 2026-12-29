@@ -16,10 +16,11 @@ namespace Pawns.Loader;
 /// <summary>
 /// What this game and Pawns Patcher on the same phone tell each other. Android keeps their files apart, so the patcher offers
 /// two small ones, which the game's engine can open like a picked file:
-///   wanted   { "mods": [ id, ... ] }                             what the player picked on the patcher's marketplace page
-///   have     { "mods": { id: version, ... }, "done": [ id ] }    the game's mods, and which picks are dealt with
-/// Only names of mods are exchanged. The game gets the mods from the official marketplace itself and asks about their code as
-/// always, so another app that pretended to be the patcher could do no more than suggest a mod from there.
+///   wanted   { "mods": [ pick, ... ] }                             what the player picked on the patcher's marketplace page
+///   have     { "mods": { id: version, ... }, "done": [ pick ] }    the game's mods, and which picks are dealt with
+/// A pick is the id of a mod on the marketplace, or the number of one in the game's community hangar, which is a GUID.
+/// Only these are exchanged. The game gets the mods from there itself and asks about their code as always, so another app that
+/// pretended to be the patcher could do no more than suggest a mod.
 /// </summary>
 static class PhoneHandover
 {
@@ -46,33 +47,39 @@ static class PhoneHandover
         if (looking || PhoneMods.Busy || menu == null || !GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
         looking = true;
         // Not on the main thread: Android may have to start the patcher first, and that takes a second or two.
-        InBackground<List<Marketplace.Listing>?>(async () =>
+        InBackground<Dictionary<Marketplace.Listing, string>?>(async () =>
         {
-            List<Marketplace.Listing> get = new();
+            Dictionary<Marketplace.Listing, string> get = new(); // each one with its pick
             Dictionary<string, string> have = PhoneMods.Installed();
             if (!await Tell(have, Array.Empty<string>())) return get; // no Pawns Patcher here, for example because a PC made this game
             string[] wanted = (await Wanted()).Except(tried ?? Array.Empty<string>()).ToArray();
             if (wanted.Length == 0) return get;
-            List<Marketplace.Listing> market;
-            try { market = await Marketplace.Fetch(Marketplace.Official); }
+            try
+            {
+                if (wanted.Any(w => !Guid.TryParse(w, out _)))
+                    foreach (Marketplace.Listing mod in await Marketplace.Fetch(Marketplace.Official))
+                        if (wanted.Contains(mod.Id)) get[mod] = mod.Id;
+                foreach (string number in wanted.Where(w => Guid.TryParse(w, out _)))
+                    if (await Hangar.Get(number) is { } mod) get[mod.Listing] = number;
+            }
             catch (Exception e)
             {
-                Log.Info($"Pawns Patcher: {wanted.Length} mod(s) picked there, but the marketplace wasn't reached: {e.Message}");
+                Log.Info($"Pawns Patcher: {wanted.Length} mod(s) picked there, but their lists weren't reached: {e.Message}");
                 return null; // they stay picked, and the next time the menu comes up is another chance
             }
-            get.AddRange(market.Where(l => wanted.Contains(l.Id) && have.GetValueOrDefault(l.Id) != l.Version));
-            await Tell(have, wanted.Except(get.Select(l => l.Id)));
+            foreach (Marketplace.Listing mod in get.Keys.Where(l => have.GetValueOrDefault(l.Id) == l.Version).ToList()) get.Remove(mod);
+            await Tell(have, wanted.Except(get.Values));
             Log.Info($"Pawns Patcher: {wanted.Length} mod(s) picked there, {get.Count} to get");
             return get;
         }, get =>
         {
             looking = false;
             if (get is { Count: 0 } || !GodotObject.IsInstanceValid(menu) || !menu.IsInsideTree()) return;
-            if (get != null) PhoneMods.Get(PhoneMods.OpenScreen(menu), get, null, () => Ended(get.Select(l => l.Id).Concat(tried ?? Array.Empty<string>()).ToList()));
+            if (get != null) PhoneMods.Get(PhoneMods.OpenScreen(menu), get.Keys.ToList(), null, () => Ended(get.Values.Concat(tried ?? Array.Empty<string>()).ToList()));
             else if (!saidOffline)
             {
                 saidOffline = true;
-                PhoneMods.OpenScreen(menu).SetStatus("The mods you picked in Pawns Patcher could not be downloaded, because the marketplace could not be reached. Check your internet connection. They stay picked and come the next time you are on the main menu.");
+                PhoneMods.OpenScreen(menu).SetStatus("The mods you picked in Pawns Patcher could not be downloaded, because there was no way to reach them. Check your internet connection. They stay picked and come the next time you are on the main menu.");
             }
         }, _ => looking = false);
     }

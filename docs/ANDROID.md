@@ -104,7 +104,8 @@ and copying worlds with the patcher.
 The marketplace is a list of free mods, the same one as on a PC. There are three ways to add mods:
 
 - **In Pawns Patcher:** tap **Free mods** and then **Get** on each one you want. You can do that while the modded game is still
-  being made, too. Then open the modded game: it downloads them when you are on its main menu.
+  being made, too. Then open the modded game: it downloads them when you are on its main menu. Below the marketplace is the
+  game's own community hangar with many more mods, all without code.
 - **In the modded game:** tap **CODE MODS** on the main menu and then **GET MODS**. Use this if a PC made your game.
 - **From a file:** tap **CODE MODS**, then **ADD A FILE**, and pick a mod file on your phone. It ends in `.spacemod`. A `.zip` or
   `.dll` works too, if there is a mod in it.
