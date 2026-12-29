@@ -103,19 +103,32 @@ static class PhoneHandover
     });
 
     /// <returns>False when there is no Pawns Patcher that listens.</returns>
-    static Task<bool> Tell(IReadOnlyDictionary<string, string> have, IEnumerable<string> done) => OnEngineThread(() =>
+    static async Task<bool> Tell(IReadOnlyDictionary<string, string> have, IEnumerable<string> done)
     {
         var mods = new JsonObject();
         foreach (var (id, version) in have) mods[id] = version;
-        var text = new JsonObject { ["mods"] = mods, ["done"] = new JsonArray(done.Select(id => (JsonNode)id).ToArray()) };
-        using FileAccess? file = FileAccess.Open(Patcher + "have", FileAccess.ModeFlags.Write);
-        if (file == null && !saidAlone)
+        byte[] text = Encoding.UTF8.GetBytes(new JsonObject { ["mods"] = mods, ["done"] = new JsonArray(done.Select(id => (JsonNode)id).ToArray()) }.ToJsonString());
+
+        // If Android has closed the patcher, the first call only wakes it up: the wait for it ends too early in this game, and
+        // that looks the same as no patcher at all. A moment later it is there.
+        for (int tries = 1; ; tries++)
         {
+            Error? wrong = await OnEngineThread<Error?>(() =>
+            {
+                using FileAccess? file = FileAccess.Open(Patcher + "have", FileAccess.ModeFlags.Write);
+                return file == null ? FileAccess.GetOpenError() : file.StoreBuffer(text) ? null : file.GetError();
+            });
+            if (wrong == null) return true;
+            if (tries < 3)
+            {
+                await Task.Delay(1500);
+                continue;
+            }
+            if (!saidAlone) Log.Info("No Pawns Patcher on this phone to talk to: " + wrong);
             saidAlone = true;
-            Log.Info("No Pawns Patcher on this phone to talk to: " + FileAccess.GetOpenError());
+            return false;
         }
-        return file != null && file.StoreBuffer(Encoding.UTF8.GetBytes(text.ToJsonString()));
-    });
+    }
 
     /// <summary>Opening another app's file is a call into Android, and only the engine's own threads are sure to be set up for that.</summary>
     static async Task<T> OnEngineThread<T>(Func<T> work)
