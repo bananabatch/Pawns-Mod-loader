@@ -249,6 +249,7 @@ public sealed class TestPilotMod : IPawnsMod
         await Move(at, 0);
         MouseButton button = how == "right" ? MouseButton.Right : MouseButton.Left;
         Button(at, button, true, how == "double" ? "" : how);
+        if (how == "hold") await Tree.ToSignal(Tree.CreateTimer(0.8, true, false, true), SceneTreeTimer.SignalName.Timeout);
         await Frames(3);
         Button(at, button, false, how);
         await Frames(2);

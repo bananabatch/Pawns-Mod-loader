@@ -30,6 +30,8 @@ static class GamePatches
         if (AccessTools.Method(AccessTools.TypeByName("RocketFoundry.Core.Career.CareerCatalog"), "Validate") is { } check) Patch(harmony, check, prefix: nameof(CareerCheckPrefix));
         try { PhoneMods.Apply(harmony); }
         catch (Exception e) { Log.Error("Could not patch the main menu page: " + e); }
+        try { PhoneHold.Apply(harmony); }
+        catch (Exception e) { Log.Error("Holding a finger doesn't count as a right click for mods: " + e.Message); }
         Patch(harmony, AccessTools.Method(typeof(MainMenu), "ShowUpdateDialog"), prefix: nameof(UpdateDialogPrefix));
         Patch(harmony, AccessTools.Method(typeof(Bootstrap), nameof(Bootstrap._Notification)), postfix: nameof(NotificationPostfix));
 #endif

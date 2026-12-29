@@ -129,6 +129,7 @@ static class PhoneMods
         foreach (var (mod, hash) in mods) Row(modal, mod, hash, settings, bans);
 
         if (changed) Text(modal, "Restart the game to use your changes.", AppTheme.WarningBright);
+        if (mods.Count > 0) Text(modal, "Does a mod want a right click? In flight, hold your finger on the part instead.", AppTheme.TextSecondary);
         Text(modal, $"Pawns Mod Loader {Entry.Version} for Android, a test version. Mods without code are under MODS on the main menu.", AppTheme.TextDim, 11);
         if (Entry.TestBuild) Text(modal, "TEST BUILD: this copy also runs a loader from the phone's shared storage. Don't pass it on.", AppTheme.WarningBright, 11);
     }

@@ -257,8 +257,9 @@ the patcher. It can have the names of your mods and worlds in it, so look throug
 - **It is a first test version.** Some things will be rough.
 - **There is no manager window.** The **CODE MODS** screen in the game does its work, and the marketplace is there and in
   Pawns Patcher. Mods that were banned from the marketplace don't run here either.
-- **Some mods need phone support from their maker.** A mod made for a PC may ask for a right click, have text that is too
-  small to read, or have buttons that are too small to hit.
+- **There is no right click.** When a mod asks for one on a part of your craft, hold your finger on the part for half a second.
+- **Some mods need phone support from their maker.** A mod made for a PC may have text that is too small to read, or buttons
+  that are too small to hit.
 - **Bigger mods can be slow.** A phone has less memory and a weaker graphics chip than most PCs, and mods with many effects
   feel that first. Even without mods the game may run slower than the normal app, because the version that can run mods
   works differently inside. How much slower is not known yet.
@@ -275,8 +276,9 @@ differently. This comes on top of the [modding guide](MODDING.md). The names bel
 
 **There is no right click, no hovering, no mouse wheel and no keyboard.**
 
-- A finger only taps, drags and holds. Whatever needs a right click on a part needs a second way in, such as holding the part
-  or a button. On the map, the game treats holding a finger like a right click.
+- A finger only taps, drags and holds. In flight, the loader sends your mod a right click when a finger is held on a part, so a
+  menu that opens that way works. A tap that opens it is easier to find, though. On the map, the game treats holding a finger
+  like a right click. Everywhere else, a right click needs a second way in, such as a button.
 - Nobody sees a tooltip. If a button is off, write the reason next to it.
 - One tap arrives twice: as a real touch (`InputEventScreenTouch`) and as a left click that Godot makes from it.
   `PointerInput.IsEmulatedMouse(e)` tells you which is which. Act on one of them, or the tap also hits what is behind your
