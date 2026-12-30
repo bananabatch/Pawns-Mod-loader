@@ -25,7 +25,7 @@ is, with its own worlds.
 There are two patchers that do the same:
 
 - **Pawns Patcher**, an app for the phone itself. You don't need a PC. Its icon is a dark pawn on orange.
-- **The Windows patcher**, for people who have a PC. It can also back up your worlds and copy them over from the normal game.
+- **The Windows patcher**, for people who have a PC. It is taken down for now. It can also back up your worlds and copy them over from the normal game.
 
 There is no finished modded game to download, because the whole game is in it and that isn't ours to share. That is why your
 own phone or PC puts it together. Please keep the finished one to yourself too.
@@ -60,6 +60,8 @@ take a day: [Google's page about it](https://support.google.com/android/answer/1
 September 2026, and the others follow in 2027. Installing from a PC isn't affected.
 
 ## With a Windows PC
+
+The Windows patcher is taken down for now, because it isn't ready yet. This part is for people who already have it.
 
 ### Open the Windows patcher
 
