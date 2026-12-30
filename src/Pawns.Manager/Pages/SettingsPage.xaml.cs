@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
@@ -123,25 +124,49 @@ public partial class SettingsPage : UserControl
         ShowTestBuild();
     }
 
-    // ---- The test build ------------------------------------------------------------------------------
+    // ---- The test builds -----------------------------------------------------------------------------
 
-    Marketplace.Listing? testBuild;
+    List<TestBuild.Opened> testBuilds = new();
     bool testBusy;
+    string? installing;                                  // the salt of the build that is being downloaded
 
-    /// <summary>The password box while it is locked, the build and its button once it isn't.</summary>
+    /// <summary>The password box, and below it a line for every build that is open here.</summary>
     void ShowTestBuild()
     {
-        bool open = TestBuild.Unlocked;
-        TestLocked.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
-        TestOpen.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         TestPassword.IsEnabled = !testBusy;
         TestUnlock.IsEnabled = !testBusy && TestPassword.Password.Trim().Length > 0;
-        TestUnlock.Content = testBusy ? "Checking…" : "Unlock";
-        if (!open) return;
+        TestUnlock.Content = testBusy && installing == null ? "Checking…" : "Unlock";
+        TestBuilds.Children.Clear();
+        foreach (var build in testBuilds)
+        {
+            var (about, action, canInstall) = TestBuild.Describe(build, installing == build.Salt);
+            AddTestLine(about, action, canInstall && !testBusy, () => InstallTestBuild(build), () => LockTestBuild(build));
+        }
+        if (testBuilds.Count == 0 && TestBuild.Unlocked)
+            AddTestLine(testBusy ? "Looking for the newest one…" : "A test build is unlocked on this computer.", "Try again", !testBusy, () => _ = LookAtTestBuild(null), null);
+    }
 
-        (TestAbout.Text, object action, TestInstall.IsEnabled) = TestBuild.Describe(testBuild, testBusy);
-        TestInstall.Content = action;
-        TestLock.IsEnabled = !testBusy;
+    void AddTestLine(string text, string action, bool enabled, Action act, Action? forget)
+    {
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(16, 3, 0, 0) };
+        DockPanel.SetDock(buttons, Dock.Right);
+        if (forget != null)
+        {
+            var close = new Button
+            {
+                Style = (Style)FindResource("GhostButton"), Content = "Lock", Margin = new Thickness(0, 0, 8, 0), IsEnabled = !testBusy,
+                ToolTip = "Asks for the password again next time. A test build you installed stays.",
+            };
+            close.Click += (_, _) => forget();
+            buttons.Children.Add(close);
+        }
+        var button = new Button { Style = (Style)FindResource("PrimaryButton"), Content = action, MinWidth = 96, IsEnabled = enabled };
+        button.Click += (_, _) => act();
+        buttons.Children.Add(button);
+        var line = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+        line.Children.Add(buttons);
+        line.Children.Add(new TextBlock { Style = (Style)FindResource("Body"), Text = text });
+        TestBuilds.Children.Add(line);
     }
 
     void SayAboutTestBuild(string? problem)
@@ -150,25 +175,27 @@ public partial class SettingsPage : UserControl
         TestProblem.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    /// <summary>Asks what test build there is, with the password just typed or the key from last time.</summary>
+    /// <summary>Asks what test builds there are, with the password just typed and the keys from before.</summary>
     async Task LookAtTestBuild(string? password)
     {
         if (testBusy) return;
-        (testBusy, testBuild) = (true, null);
+        testBusy = true;
         SayAboutTestBuild(null);
         ShowTestBuild();
+        bool wrong = false;
         try
         {
-            testBuild = await TestBuild.Look(password);
-            TestPassword.Clear();
+            testBuilds = await TestBuild.Look(password);
+            if (password != null) TestPassword.Clear();
         }
         catch (Exception e)
         {
+            wrong = password != null;
             SayAboutTestBuild(TestBuild.Problem(e, password != null));
         }
         testBusy = false;
         ShowTestBuild();
-        if (password == null || TestBuild.Unlocked) return;
+        if (!wrong) return;
         TestPassword.Focus();   // it was off while checking; now another try can be typed right away
         TestPassword.SelectAll();
     }
@@ -186,25 +213,25 @@ public partial class SettingsPage : UserControl
 
     void OnTestUnlock(object sender, RoutedEventArgs e) => _ = LookAtTestBuild(TestPassword.Password.Trim());
 
-    void OnTestLock(object sender, RoutedEventArgs e)
+    void LockTestBuild(TestBuild.Opened build)
     {
-        TestBuild.Lock();
-        testBuild = null;
+        TestBuild.Lock(build);
+        testBuilds.Remove(build);
         SayAboutTestBuild(null);
         ShowTestBuild();
     }
 
-    async void OnTestInstall(object sender, RoutedEventArgs e)
+    async void InstallTestBuild(TestBuild.Opened build)
     {
-        if (testBuild == null) { _ = LookAtTestBuild(null); return; }
         if (testBusy || !Shell.RequireGameClosed("install the test build")) return;
-        testBusy = true;
+        (testBusy, installing) = (true, build.Salt);
         SayAboutTestBuild(null);
         ShowTestBuild();
         string? temp = null;
         try
         {
-            (testBuild, temp) = await TestBuild.Download();
+            (var now, temp) = await TestBuild.Download(build);
+            if (testBuilds.IndexOf(build) is >= 0 and var at) testBuilds[at] = now;
             Shell.InstallModFile(temp);
         }
         catch (Exception ex)
@@ -214,7 +241,7 @@ public partial class SettingsPage : UserControl
         finally
         {
             if (temp != null) try { File.Delete(temp); } catch { }
-            testBusy = false;
+            (testBusy, installing) = (false, null);
             ShowTestBuild();
         }
     }

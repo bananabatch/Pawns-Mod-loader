@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -16,11 +17,13 @@ sealed class SettingsPage : Page
     readonly Button on, off;
 
     readonly Adw.PasswordEntryRow testPassword = Adw.PasswordEntryRow.New();
-    readonly Adw.ActionRow test;
+    readonly Adw.PreferencesGroup testGroup;
+    readonly List<Adw.ActionRow> testRows = new();
     readonly Label testProblem = Ui.Text("", "error");
-    readonly Button testUnlock, testLock, testInstall;
-    Marketplace.Listing? testBuild;
+    readonly Button testUnlock;
+    List<TestBuild.Opened> testBuilds = new();
     bool testBusy;
+    string? installing;                                  // the salt of the build that is being downloaded
 
     public SettingsPage()
     {
@@ -57,13 +60,7 @@ sealed class SettingsPage : Page
         testPassword.AddSuffix(testUnlock);
         testPassword.OnEntryActivated += (_, _) => Unlock();
         testPassword.OnNotify += (_, e) => { if (e.Pspec.GetName() == "text") testUnlock.Sensitive = !testBusy && testPassword.GetText().Trim().Length > 0; };
-        test = Ui.Row("");
-        test.SubtitleLines = 0;
-        testLock = Ui.Button("Lock", LockTestBuild);
-        testLock.TooltipText = "Asks for the password again next time. A test build you installed stays.";
-        testInstall = Ui.Button("", () => _ = InstallTestBuild(), "suggested-action");
-        test.AddSuffix(testLock);
-        test.AddSuffix(testInstall);
+        testGroup = Ui.Group("Pawns test build", "Early builds for testers. Each has its own password, and the one you type opens yours.", testPassword);
         testProblem.Visible = false;
 
         var remove = Ui.Row("Uninstall Pawns Mod Loader", "Takes the loader out of the game, restores the original game file and deletes the loader's settings. Your mods stay installed.");
@@ -73,7 +70,7 @@ sealed class SettingsPage : Page
             Ui.Group("Appearance", "", colour),
             Ui.Group("Pawns Mod Loader in the game", "While it is on, the game's usage statistics and crash reports aren't sent, so trouble caused by mods doesn't end up with the game's developers. Your own choices in the game's settings come back when you switch the loader off.", loader),
             Ui.Group("Game", "", game, mods),
-            Ui.Column(8, Ui.Group("Pawns test build", "Early builds for testers. You need the password for them.", testPassword, test), testProblem),
+            Ui.Column(8, testGroup, testProblem),
             Ui.Group("Remove", "", remove)));
     }
 
@@ -104,21 +101,40 @@ sealed class SettingsPage : Page
         off.Visible = state is LoaderState.On or LoaderState.Outdated;
     }
 
-    /// <summary>The password box while it is locked, the build and its button once it isn't.</summary>
+    /// <summary>The password box, and below it a row for every build that is open here.</summary>
     void ShowTestBuild()
     {
-        bool open = TestBuild.Unlocked;
-        testPassword.Visible = !open;
-        test.Visible = open;
         testPassword.Sensitive = !testBusy;
-        testUnlock.Label = testBusy ? "Checking…" : "Unlock";
+        testUnlock.Label = testBusy && installing == null ? "Checking…" : "Unlock";
         testUnlock.Sensitive = !testBusy && testPassword.GetText().Trim().Length > 0;
-        if (!open) return;
-        (string about, testInstall.Label, testInstall.Sensitive) = TestBuild.Describe(testBuild, testBusy);
+        foreach (var row in testRows) testGroup.Remove(row);
+        testRows.Clear();
+        foreach (var build in testBuilds)
+        {
+            var (about, action, canInstall) = TestBuild.Describe(build, installing == build.Salt);
+            AddTestRow(about, action, canInstall && !testBusy, () => _ = InstallTestBuild(build), () => LockTestBuild(build));
+        }
+        if (testBuilds.Count == 0 && TestBuild.Unlocked)
+            AddTestRow(testBusy ? "Looking for the newest one…" : "A test build is unlocked on this computer.", "Try again", !testBusy, () => _ = LookAtTestBuild(null), null);
+    }
+
+    void AddTestRow(string about, string action, bool enabled, Action act, Action? forget)
+    {
         string[] lines = about.Split('\n', 2);
-        test.Title = lines[0];
-        test.Subtitle = lines.Length > 1 ? lines[1] : "";
-        testLock.Sensitive = !testBusy;
+        var row = Ui.Row(lines[0], lines.Length > 1 ? lines[1] : "");
+        row.SubtitleLines = 0;
+        if (forget != null)
+        {
+            var close = Ui.Button("Lock", forget);
+            close.TooltipText = "Asks for the password again next time. A test build you installed stays.";
+            close.Sensitive = !testBusy;
+            row.AddSuffix(close);
+        }
+        var button = Ui.Button(action, act, "suggested-action");
+        button.Sensitive = enabled;
+        row.AddSuffix(button);
+        testGroup.Add(row);
+        testRows.Add(row);
     }
 
     void SayAboutTestBuild(string? problem)
@@ -132,48 +148,50 @@ sealed class SettingsPage : Page
         if (testPassword.GetText().Trim() is { Length: > 0 } password) _ = LookAtTestBuild(password);
     }
 
-    void LockTestBuild()
+    void LockTestBuild(TestBuild.Opened build)
     {
-        TestBuild.Lock();
-        testBuild = null;
+        TestBuild.Lock(build);
+        testBuilds.Remove(build);
         SayAboutTestBuild(null);
         ShowTestBuild();
     }
 
-    /// <summary>Asks what test build there is, with the password just typed or the key from last time.</summary>
+    /// <summary>Asks what test builds there are, with the password just typed and the keys from before.</summary>
     async Task LookAtTestBuild(string? password)
     {
         if (testBusy) return;
-        (testBusy, testBuild) = (true, null);
+        testBusy = true;
         SayAboutTestBuild(null);
         ShowTestBuild();
+        bool wrong = false;
         try
         {
-            testBuild = await TestBuild.Look(password);
-            testPassword.SetText("");
+            testBuilds = await TestBuild.Look(password);
+            if (password != null) testPassword.SetText("");
         }
         catch (Exception e)
         {
+            wrong = password != null;
             SayAboutTestBuild(TestBuild.Problem(e, password != null));
         }
         testBusy = false;
         ShowTestBuild();
-        if (password == null || TestBuild.Unlocked) return;
+        if (!wrong) return;
         testPassword.GrabFocus();   // it was off while checking; now another try can be typed right away
         testPassword.SelectRegion(0, -1);
     }
 
-    async Task InstallTestBuild()
+    async Task InstallTestBuild(TestBuild.Opened build)
     {
-        if (testBuild == null) { await LookAtTestBuild(null); return; }
         if (testBusy || !Shell.RequireGameClosed("install the test build")) return;
-        testBusy = true;
+        (testBusy, installing) = (true, build.Salt);
         SayAboutTestBuild(null);
         ShowTestBuild();
         string? temp = null;
         try
         {
-            (testBuild, temp) = await TestBuild.Download();
+            (var now, temp) = await TestBuild.Download(build);
+            if (testBuilds.IndexOf(build) is >= 0 and var at) testBuilds[at] = now;
             Shell.InstallModFile(temp);
         }
         catch (Exception e)
@@ -183,7 +201,7 @@ sealed class SettingsPage : Page
         finally
         {
             if (temp != null) try { File.Delete(temp); } catch { }
-            testBusy = false;
+            (testBusy, installing) = (false, null);
             ShowTestBuild();
         }
     }

@@ -72,7 +72,8 @@ jobs:
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session dev/linux/test-app.sh dev/linux/steps.txt pictures
           # The test build in the settings, with a pretend mod, a pretend list and a password made up for this test.
           mkdir -p list && PAWNS_TEST_PASSWORD="made up for this test" dotnet run --project dev/LockTestBuild -c Release -- ~/locked.spacemod list/test-build
-          echo '{ "mods": [], "testBuild": "test-build" }' > list/mods.json
+          PAWNS_TEST_PASSWORD="another one" dotnet run --project dev/LockTestBuild -c Release -- ~/dragged.spacemod list/early-build
+          echo '{ "mods": [], "testBuild": "test-build", "testBuilds": [ "early-build" ] }' > list/mods.json
           # Two pretend mods on that list: one downloads slowly, one gets stuck.
           echo '{"id":"test.slow","name":"The slow mod","author":"Test","version":"1.0.0","description":"Made for this test."}' > mod.json
           head -c 12000000 /dev/urandom > picture.png && zip -q ~/slow.spacemod mod.json picture.png

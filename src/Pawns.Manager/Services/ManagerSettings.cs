@@ -33,8 +33,8 @@ public sealed class ManagerSettings
     /// <summary>The banned mods this player has and was already told about, by id.</summary>
     public List<string> ToldBans { get; set; } = new();
 
-    /// <summary>The key to the test build once its password was right here, with the salt it was made with. Normally empty.</summary>
-    public string TestBuildKey { get; set; } = "";
+    /// <summary>The keys to test builds whose password was right here, each with the salt it was made with. Normally empty.</summary>
+    public List<string> TestBuildKeys { get; set; } = new();
 
     public static ManagerSettings Load()
     {
@@ -43,7 +43,8 @@ public sealed class ManagerSettings
         s.GameDir = Str(json, "gameDir") ?? "";
         s.Theme = Str(json, "theme") ?? "graphite";
         s.MarketplaceUrl = Str(json, "marketplaceUrl") ?? "";
-        s.TestBuildKey = Str(json, "testBuildKey") ?? "";
+        if (json["testBuildKeys"] is JsonArray keys) s.TestBuildKeys = keys.OfType<JsonValue>().Select(k => k.TryGetValue<string>(out var key) ? key : "").Where(k => k.Length > 0).ToList();
+        else if (Str(json, "testBuildKey") is { Length: > 0 } one) s.TestBuildKeys.Add(one);   // from before 1.5.5, when there was only one build
         if (json["opacity"] is JsonValue o && o.TryGetValue<double>(out var op)) s.Opacity = Math.Clamp(op, 0.6, 1.0);
         if (json["wantLoaderOn"] is JsonValue w && w.TryGetValue<bool>(out var want)) s.WantLoaderOn = want;
         if (json["sidebarCollapsed"] is JsonValue c && c.TryGetValue<bool>(out var collapsed)) s.SidebarCollapsed = collapsed;
@@ -64,7 +65,7 @@ public sealed class ManagerSettings
                 ["wantLoaderOn"] = WantLoaderOn,
                 ["marketplaceUrl"] = MarketplaceUrl,
                 ["sidebarCollapsed"] = SidebarCollapsed,
-                ["testBuildKey"] = TestBuildKey,
+                ["testBuildKeys"] = new JsonArray(TestBuildKeys.Select(key => (JsonNode?)key).ToArray()),
                 ["toldBans"] = new JsonArray(ToldBans.Select(id => (JsonNode?)id).ToArray()),
             });
         }
